@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>英文の品詞とかたまり れんしゅう</title>
+<style>
+:root {
+  --bg: #ffffff; --bg-sub: #f2f2f2; --text: #1a1a1a; --text-sub: #4d4d4d;
+  --line: #cccccc; --line-ui: #949494;
+  --accent: #c0392b; --accent-sub: #fdeeee;
+  --plus: #197a4b; --minus: #ce0000;
+  --font: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --s1: 8px; --s2: 16px; --s3: 24px; --s4: 40px;
+  --radius: 12px; --tap: 48px;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 18px; line-height: 1.75; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1 { font-size: 28px; line-height: 1.5; margin: var(--s3) 0 var(--s1); }
+h2 { font-size: 22px; line-height: 1.5; margin: var(--s4) 0 var(--s2); padding-left: 12px; border-left: 6px solid var(--accent); }
+p { margin: 0 0 var(--s2); }
+.sub { color: var(--text-sub); font-size: 16px; }
+.app { max-width: 36em; margin: 0 auto; padding: 0 var(--s2); }
+
+.appbar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; height: 56px; margin: 0 calc(var(--s2) * -1); padding: 0 var(--s1); }
+.appbar button { min-height: var(--tap); border: 0; background: none; padding: 0 var(--s1); font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.appbar span { font-size: 16px; font-weight: 700; }
+
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg-sub); border-radius: var(--radius); padding: 4px; margin: 0 0 var(--s2); }
+.seg button { font-size: 16px; font-weight: 700; min-height: var(--tap); border: 0; border-radius: 8px; background: none; color: var(--text-sub); }
+.seg button[aria-pressed=true] { background: var(--bg); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+.btn { display: block; width: 100%; min-height: 56px; font-weight: 700; border-radius: var(--radius); border: 2px solid var(--accent); background: var(--accent); color: #fff; }
+.btn.second { background: var(--bg); color: var(--accent); }
+.btn:disabled { background: var(--bg-sub); border-color: var(--line); color: var(--text-sub); cursor: default; }
+
+.step { font-size: 20px; font-weight: 700; margin: var(--s2) 0 0; line-height: 1.5; }
+.guide { font-size: 16px; color: var(--text-sub); margin: 0 0 var(--s2); }
+
+/* sentence */
+.sentence { display: flex; flex-wrap: wrap; gap: 12px 8px; margin: 0 0 var(--s2); }
+.word { position: relative; border: 2px solid var(--line-ui); border-radius: 8px; background: var(--bg); padding: 4px 8px; min-width: 56px; min-height: 68px; text-align: center; }
+.word b { display: block; font-size: 22px; line-height: 1.4; }
+.word small { display: block; font-size: 16px; font-weight: 700; line-height: 1.5; color: var(--text-sub); }
+.word small.tag { background: var(--c); color: #fff; border-radius: 4px; padding: 0 4px; }
+.word.sel { border-color: var(--accent); background: var(--accent-sub); box-shadow: 0 0 0 2px var(--accent); }
+.word.ok { border-color: var(--plus); }
+.word.ng { border-color: var(--minus); border-style: dashed; }
+.word:disabled { color: var(--text); cursor: default; }
+.mark { position: absolute; top: -12px; right: -8px; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 16px; font-weight: 700; line-height: 24px; text-align: center; }
+.ok > .mark { background: var(--plus); } .ng > .mark { background: var(--minus); }
+
+/* chunk: the box around several words */
+.chunk { position: relative; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 3px solid var(--text); border-radius: var(--radius); background: var(--r); padding: 4px 6px; max-width: 100%; }
+.chunk .cap { flex: 0 0 100%; font-size: 16px; font-weight: 700; line-height: 1.5; text-align: left; }
+.chunk .word { background: rgba(255,255,255,.75); border-color: transparent; }
+.chunk.ok { border-color: var(--plus); }
+.chunk.ng { border-color: var(--minus); border-style: dashed; }
+.chunk.sel { box-shadow: 0 0 0 3px var(--accent); }
+
+.ja { font-size: 18px; margin: 0 0 var(--s2); }
+.linkbtn { border: 0; background: none; padding: 0; min-height: var(--tap); font-size: 16px; text-decoration: underline; text-underline-offset: 3px; color: #2a4766; }
+.notes { list-style: none; margin: 0 0 var(--s3); padding: 0; }
+.notes li { border-top: 1px solid var(--line); padding: 12px 0; font-size: 18px; line-height: 1.6; }
+.notes li:last-child { border-bottom: 1px solid var(--line); }
+.notes b { font-size: 20px; margin-right: 8px; }
+.pill { display: inline-block; font-size: 16px; font-weight: 700; line-height: 1.6; border-radius: 4px; padding: 0 8px; color: #fff; background: var(--c); }
+.pill.role { color: var(--text); background: var(--r); border: 1px solid var(--line-ui); }
+.notes span.why { display: block; }
+.result { font-size: 20px; font-weight: 700; margin: 0 0 var(--s1); }
+.result.good { color: var(--plus); } .result.bad { color: var(--minus); }
+
+/* bottom dock */
+.dock { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); margin: 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) max(var(--s1), env(safe-area-inset-bottom)); }
+.palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.palette button { min-height: var(--tap); border-radius: 8px; border: 0; background: var(--c); color: #fff; font-size: 18px; font-weight: 700; line-height: 1.2; padding: 0 4px; }
+.palette.roles button { background: var(--r); color: var(--text); border: 2px solid var(--text); }
+.palette button:disabled { opacity: .4; cursor: default; }
+.actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+
+/* reference list */
+.ref { margin: 0; }
+.ref div { border-top: 1px solid var(--line); padding: var(--s2) 0; }
+.ref div:last-child { border-bottom: 1px solid var(--line); }
+.ref dt { margin-bottom: 4px; } .ref dt .pill { font-size: 18px; }
+.ref dd { margin: 0; line-height: 1.6; }
+.ref dd i { font-style: normal; color: var(--text-sub); display: block; }
+dialog { width: 100%; max-width: 36em; max-height: 88vh; margin: auto auto 0; border: 0; border-radius: 16px 16px 0 0; padding: var(--s2); color: var(--text); overflow: auto; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin-top: var(--s2); }
+dialog .btn { position: sticky; bottom: 0; margin-top: var(--s2); }
+@media (min-width: 768px) { dialog { margin: auto; border-radius: 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+<main id="home">
+  <h1>英文の品詞とかたまり</h1>
+  <p>意味がわからない文でも、「この語は名詞」「ここまでが主語」と見ぬく練習です。</p>
+
+  <h2>文のレベル</h2>
+  <div class="seg" id="segLevel" role="group" aria-label="文のレベル">
+    <button data-v="4">4級</button><button data-v="3">3級</button><button data-v="all">まぜる</button>
+  </div>
+  <h2>練習すること</h2>
+  <div class="seg" id="segMode" role="group" aria-label="練習すること">
+    <button data-v="pos">品詞だけ</button><button data-v="both">両方</button><button data-v="chunk">かたまりだけ</button>
+  </div>
+  <p class="sub" id="modeNote"></p>
+  <button class="btn" id="start">はじめる</button>
+
+  <h2>品詞の見分け方</h2>
+  <dl class="ref" data-ref="pos"></dl>
+  <h2>かたまりの見分け方</h2>
+  <p>いくつかの語が集まって、1つの役目をします。1語だけのかたまりもあります。</p>
+  <dl class="ref" data-ref="role"></dl>
+  <p style="height:24px"></p>
+</main>
+
+<main id="play" hidden>
+  <div class="appbar"><button id="quit">やめる</button><span id="count"></span><button id="help">見分け方</button></div>
+  <p class="step" id="stepTitle"></p>
+  <p class="guide" id="guide"></p>
+  <div class="sentence" id="sentence"></div>
+  <div id="jaBox"></div>
+  <div id="feedback" aria-live="polite"></div>
+  <div class="dock"><div class="palette" id="palette"></div><div class="actions" id="actions"></div></div>
+</main>
+</div>
+
+<dialog id="sheet" aria-label="見分け方">
+  <h2 id="sheetTitle"></h2>
+  <dl class="ref" id="sheetRef"></dl>
+  <button class="btn" id="sheetClose">とじる</button>
+</dialog>
+
+<script id="data">
+/* 1行 = 1文。「役目 語/品詞 語/品詞 | 役目 … = 日本語 ^ 別の正しい区切り」
+   役目: S主語 V動詞 O目的語 C補語 M修飾 K文のつなぎ
+   品詞: n名詞 o代名詞 v動詞 x助動詞 a形容詞 r副詞 d冠詞 p前置詞 c接続詞 t不定詞のto（最初から表示）
+   「o+a」= どちらも正解（先頭が代表）。「~M」= 前のかたまりにくっつけても正解。M と M のとなり合わせは自動で両方正解 */
+const DATA = {
+4: `
+S My/o+a brother/n | V plays/v | O soccer/n | M after/p school/n = 兄は放課後にサッカーをします。
+S The/d small/a dog/n | V runs/v | M in/p the/d park/n = その小さい犬は公園で走ります。
+S Emma/n | V bought/v | O a/d new/a bag/n | M yesterday/r = エマは昨日、新しいかばんを買いました。
+S I/o | V am/v | C hungry/a = 私はおなかがすいています。
+S My/o+a mother/n | V is/v | C a/d nurse/n = 母は看護師です。
+S We/o | V visited/v | O the/d old/a museum/n | M last/a Sunday/n = 私たちはこの前の日曜日に、その古い博物館を訪れました。
+S He/o | V can/x swim/v | M very/r fast/r = 彼はとても速く泳げます。
+S The/d blue/a cup/n | V is/v | C mine/o = その青いカップは私のものです。
+S She/o | V will/x visit/v | O her/o+a aunt/n | M tomorrow/r = 彼女は明日、おばを訪ねるつもりです。
+S I/o | V don't/x eat/v | O breakfast/n | M on/p Sundays/n = 私は日曜日には朝食を食べません。
+S Tom/n and/c I/o | V are/v | C good/a friends/n = トムと私は仲のよい友だちです。
+S My/o+a father/n | V cooked/v | O dinner/n | M for/p us/o = 父は私たちに夕食を作ってくれました。
+S The/d library/n | V is/v | M near/p the/d station/n = 図書館は駅の近くにあります。
+S I/o | M usually/r | V walk/v | M to/p school/n = 私はたいてい歩いて学校へ行きます。
+S Those/a flowers/n | V are/v | C very/r beautiful/a = あれらの花はとても美しいです。
+S My/o+a sister/n | V is/v+x reading/v | O a/d book/n | M in/p her/o+a room/n = 姉は自分の部屋で本を読んでいます。
+S Ken/n | V drank/v | O a/d cup/n of/p tea/n = ケンはお茶を1杯飲みました。
+S They/o | V sang/v | O a/d famous/a song/n | M at/p the/d party/n = 彼らはパーティーで有名な歌を歌いました。
+S The/d movie/n | V was/v | C long/a and/c boring/a = その映画は長くてたいくつでした。
+S My/o+a grandfather/n | V has/v | O three/a cats/n = 祖父はネコを3びき飼っています。
+S I/o | V was/v | C tired/a, | K but/c | S I/o | V finished/v | O my/o+a homework/n = 私はつかれていましたが、宿題を終えました。
+S It/o | V was/v | C cold/a, | K so/c | S we/o | V stayed/v | M at/p home/n = 寒かったので、私たちは家にいました。
+S Lisa/n | V likes/v | O music/n, | K and/c | S her/o+a brother/n | V likes/v | O sports/n = リサは音楽が好きで、彼女の弟はスポーツが好きです。
+K When/c | S I/o | V came/v | M home/r, | S my/o+a father/n | V was/v+x cooking/v = 私が帰ってきたとき、父は料理をしていました。
+S I/o | V was/v | M in/p the/d bath/n | K when/c | S you/o | V called/v | O me/o = あなたが電話をくれたとき、私はおふろに入っていました。
+S Mike/n | V didn't/x come/v | M to/p school/n | K because/c | S he/o | V was/v | C sick/a = マイクは具合が悪かったので、学校に来ませんでした。
+S This/o | V is/v | C my/o+a favorite/a picture/n = これは私のお気に入りの絵です。
+S The/d boys/n | V are/v+x playing/v | O baseball/n | M now/r = その男の子たちは今、野球をしています。
+S My/o+a uncle/n | V lives/v | M in/p a/d big/a city/n = おじは大きな都市に住んでいます。
+S Our/o+a teacher/n | V told/v | O us/o | O an/d interesting/a story/n = 先生は私たちにおもしろい話をしてくれました。
+S Anna/n | V gave/v | O me/o | O a/d present/n = アナは私にプレゼントをくれました。
+S My/o+a grandmother/n | V sent/v | O some/a apples/n | M to/p us/o = 祖母は私たちにリンゴを送ってくれました。
+S The/d baby/n | V slept/v | M well/r | M last/a night/n = その赤ちゃんは昨夜よくねむりました。
+S He/o | V opened/v | O the/d window/n | M slowly/r = 彼はゆっくり窓を開けました。
+S The/d girl/n with/p long/a hair/n | V is/v | C my/o+a cousin/n = 長い髪のその女の子は、私のいとこです。
+S The/d book/n on/p the/d desk/n | V is/v | C very/r old/a = 机の上のその本は、とても古いです。
+S Many/a people/n | V came/v | M to/p the/d concert/n = たくさんの人がコンサートに来ました。
+S My/o+a bike/n | V is/v | C newer/a | ~M than/c+p yours/o = 私の自転車はあなたのより新しいです。
+S Ken/n | V is/v | C taller/a | ~M than/c+p his/o+a father/n = ケンはお父さんより背が高いです。
+S This/o | V is/v | C the/d oldest/a temple/n | ~M in/p the/d city/n = これは市内でいちばん古い寺です。
+S The/d train/n | V arrived/v | M at/p the/d station/n | M at/p seven/n+a = その電車は7時に駅に着きました。
+S I/o | V must/x clean/v | O the/d kitchen/n | M before/p dinner/n = 私は夕食の前に台所をそうじしなければなりません。
+S We/o | V had/v | O a/d math/n test/n | M today/r = 今日、数学のテストがありました。
+S She/o | M always/r | V drinks/v | O milk/n | M in/p the/d morning/n = 彼女はいつも朝に牛乳を飲みます。
+S The/d man/n | V looked/v | C sad/a = その男の人は悲しそうに見えました。
+S My/o+a sister/n | V became/v | C a/d doctor/n = 姉は医者になりました。
+S I/o | V found/v | O your/o+a key/n | M under/p the/d chair/n = 私はいすの下であなたのかぎを見つけました。
+S The/d students/n | V will/x go/v | M to/p Kyoto/n | M by/p bus/n = 生徒たちはバスで京都へ行きます。
+M On/p Saturday/n, | S my/o+a family/n | V went/v | M to/p the/d zoo/n = 土曜日に、私の家族は動物園へ行きました。
+S The/d soup/n | V is/v | C too/r hot/a | ~M for/p me/o = そのスープは私には熱すぎます。
+S He/o | V isn't/v | C a/d student/n = 彼は学生ではありません。
+S Paul/n | V wrote/v | O a/d long/a letter/n | M to/p his/o+a grandmother/n = ポールは祖母に長い手紙を書きました。
+S The/d shop/n | V opens/v | M at/p ten/n+a | M every/a day/n = その店は毎日10時に開きます。
+S I/o | V may/x be/v | C late/a = 私は遅れるかもしれません。
+S Kate/n | V studied/v | M hard/r | M for/p the/d test/n = ケイトはテストのために一生けんめい勉強しました。
+S The/d red/a car/n | V stopped/v | M in/p front/n of/p our/o+a house/n = その赤い車は私たちの家の前で止まりました。
+S You/o | V should/x wear/v | O a/d warm/a coat/n | M today/r = 今日はあたたかいコートを着たほうがいいです。
+S My/o+a brother/n | V isn't/v | C good/a | ~M at/p math/n = 兄は数学が得意ではありません。
+S She/o | V left/v | O her/o+a umbrella/n | M on/p the/d train/n = 彼女は電車にかさを置き忘れました。
+S I/o | V will/x call/v | O you/o | K when/c | S I/o | V get/v | M there/r = そこに着いたら、あなたに電話します。
+`,
+3: `
+S I/o | V want/v | O to/t play/v tennis/n | M with/p you/o = 私はあなたとテニスがしたいです。 ^ S1 V3 O1 M2
+S My/o+a sister/n | V wants/v | O to/t be/v a/d singer/n = 妹は歌手になりたがっています。 ^ S2 V3 C2
+S He/o | V went/v | M to/p the/d store/n | M to/t buy/v some/a milk/n = 彼は牛乳を買うために店へ行きました。
+S Lucy/n | V came/v | M to/p Japan/n | M to/t study/v Japanese/a history/n = ルーシーは日本の歴史を勉強するために日本に来ました。
+S We/o | V need/v | O something/o to/t drink/v = 私たちは何か飲むものが必要です。
+S He/o | V has/v | O a/d lot/n of/p homework/n to/t do/v = 彼にはするべき宿題がたくさんあります。
+S Some/a students/n | V decided/v | O to/t help/v the/d old/a man/n = 何人かの生徒が、そのお年寄りを手伝うことに決めました。
+S The/d temple/n | V was/v+x built/v | M in/p 1603/n = その寺は1603年に建てられました。
+S English/n | V is/v+x spoken/v | M in/p many/a countries/n = 英語は多くの国で話されています。
+S The/d window/n | V was/v+x broken/v | M by/p the/d boys/n = その窓は男の子たちに割られました。
+S This/a song/n | V is/v+x loved/v | M by/p young/a people/n = この歌は若い人たちに愛されています。
+S The/d room/n | V is/v+x cleaned/v | M every/a morning/n = その部屋は毎朝そうじされます。
+S My/o+a family/n | V has/x lived/v | M in/p this/a town/n | M for/p ten/a years/n = 私の家族はこの町に10年間住んでいます。
+S I/o | V have/x known/v | O him/o | M since/p last/a year/n = 私は彼を去年から知っています。
+S She/o | V has/x lost/v | O her/o+a favorite/a watch/n = 彼女はお気に入りの腕時計をなくしてしまいました。
+S The/d bus/n | V has/x left/v | O the/d station/n = そのバスは駅を出てしまいました。
+S The/d book/n that/o+c I/o read/v last/a night/n | V was/v | C interesting/a = 私が昨夜読んだ本はおもしろかったです。
+S The/d boy/n who/o is/v+x singing/v on/p the/d stage/n | V is/v | C my/o+a classmate/n = ステージで歌っている男の子は、私のクラスメートです。
+S I/o | V have/v | O a/d friend/n who/o lives/v in/p Canada/n = 私にはカナダに住んでいる友だちがいます。
+S This/o | V is/v | C the/d camera/n that/o+c my/o+a uncle/n gave/v me/o = これはおじが私にくれたカメラです。
+S The/d cake/n which/o she/o made/v | V was/v | C delicious/a = 彼女が作ったケーキはとてもおいしかったです。
+S The/d news/n | V made/v | O everyone/o | C happy/a = その知らせはみんなをよろこばせました。
+S His/o+a friends/n | V call/v | O him/o | C Ben/n = 友だちは彼をベンとよびます。
+S We/o | V named/v | O the/d white/a cat/n | C Snow/n = 私たちはその白いネコをスノーと名づけました。
+S The/d hot/a tea/n | V kept/v | O us/o | C warm/a = その熱いお茶のおかげで、私たちはあたたかいままでした。
+S My/o+a grandfather/n | V showed/v | O me/o | O some/a old/a photos/n = 祖父は私に古い写真を何枚か見せてくれました。
+S Mary/n | V bought/v | O her/o+a son/n | O a/d warm/a jacket/n = メアリーは息子にあたたかい上着を買いました。
+K If/c | S it/o | V rains/v | M tomorrow/r, | S we/o | V will/x stay/v | M at/p home/n = もし明日雨が降ったら、私たちは家にいます。
+S You/o | V can/x use/v | O my/o+a dictionary/n | K if/c | S you/o | V need/v | O it/o = 必要なら、私の辞書を使っていいですよ。
+K Because/c | S the/d train/n | V was/v | C late/a, | S I/o | V missed/v | O the/d meeting/n = 電車が遅れたので、私は会議に出られませんでした。
+K Before/c | S he/o | V went/v | M to/p bed/n, | S he/o | V wrote/v | O a/d short/a e-mail/n = 彼はねる前に、短いメールを書きました。
+K After/c | S we/o | V ate/v | O lunch/n, | S we/o | V walked/v | M around/p the/d lake/n = 昼食を食べたあと、私たちは湖のまわりを歩きました。
+S My/o+a father/n | V was/v+x watching/v | O the/d news/n | K while/c | S I/o | V was/v+x taking/v | O a/d shower/n = 私がシャワーをあびている間、父はニュースを見ていました。
+S He/o | V didn't/x hear/v | O the/d phone/n | K because/c | S the/d music/n | V was/v | C too/r loud/a = 音楽の音が大きすぎて、彼は電話の音が聞こえませんでした。
+S This/a question/n | V is/v | C more/r difficult/a | ~M than/c+p that/a one/o+n = この問題はあの問題よりむずかしいです。
+S Soccer/n | V is/v | C the/d most/r popular/a sport/n | ~M in/p my/o+a country/n = サッカーは私の国でいちばん人気のあるスポーツです。
+S Jack/n | V speaks/v | O Japanese/n | M better/r | ~M than/c+p his/o+a brother/n = ジャックは弟よりじょうずに日本語を話します。
+S My/o+a brother/n | V runs/v | M the/d fastest/r | ~M in/p his/o+a class/n = 弟はクラスでいちばん速く走ります。
+S The/d town/n | V is/v | C famous/a | ~M for/p its/o+a beautiful/a beaches/n = その町は美しい海岸で有名です。
+S I/o | V am/v | C interested/a | ~M in/p foreign/a cultures/n = 私は外国の文化に興味があります。
+S The/d woman/n in/p the/d red/a dress/n | V is/v | C a/d famous/a writer/n = 赤いドレスの女の人は有名な作家です。
+S The/d first/a train/n | V leaves/v | O Tokyo/n | M at/p six/n+a | M in/p the/d morning/n = 始発の電車は朝6時に東京を出ます。
+M During/p the/d summer/n vacation/n, | S she/o | V worked/v | M at/p a/d small/a restaurant/n = 夏休みの間、彼女は小さなレストランで働きました。
+M Two/a years/n ago/r, | S my/o+a cousin/n | V moved/v | M to/p Australia/n = 2年前に、いとこはオーストラリアへひっこしました。
+S Every/a student/n | V has/v | O a/d computer/n | M at/p this/a school/n = この学校では、生徒がみんなコンピューターを持っています。
+S The/d children/n | V were/v | C very/r excited/a | ~M about/p the/d festival/n = 子どもたちはお祭りにとてもわくわくしていました。
+S Volunteers/n | V picked/v up/r | O the/d trash/n | M on/p the/d beach/n = ボランティアの人たちが海岸のごみを拾いました。 ^ S1 V2 O5
+S I/o | M usually/r | V get/v up/r | M at/p six/n+a = 私はたいてい6時に起きます。
+S The/d museum/n | V is/v | C free/a | ~M for/p children/n = その博物館は子どもは無料です。
+S My/o+a new/a neighbor/n | V speaks/v | O both/c English/n and/c French/n = 新しいとなりの人は英語とフランス語の両方を話します。
+S The/d heavy/a rain/n | V stopped/v | M suddenly/r = その激しい雨はとつぜんやみました。
+S A/d few/a people/n | V were/v+x waiting/v | M outside/p the/d theater/n = 何人かの人が劇場の外で待っていました。
+S He/o | V finished/v | O his/o+a report/n, | K but/c | S he/o | V forgot/v | O the/d title/n = 彼はレポートを書き終えましたが、題名を忘れました。
+S The/d restaurant/n near/p the/d river/n | V serves/v | O fresh/a fish/n = 川の近くのレストランは新鮮な魚を出します。
+S Your/o+a idea/n | V sounds/v | C great/a = あなたの考えはすばらしいと思います。
+S The/d leaves/n | V turn/v | C red/a | M in/p autumn/n = 葉は秋に赤くなります。
+S The/d scientist/n | V has/x written/v | O many/a books/n | ~M about/p space/n = その科学者は宇宙についての本をたくさん書いています。
+S The/d police/n officer/n | V told/v | O the/d tourists/n | O the/d way/n to/p the/d castle/n = 警察官は観光客に城への道を教えました。 ^ S3 V1 O2 O2 M3
+S The/d team/n | V practiced/v | M hard/r, | K so/c | S they/o | V won/v | O the/d final/a game/n = チームは一生けんめい練習したので、決勝戦に勝ちました。
+S My/o+a parents/n | V didn't/x know/v | O the/d answer/n | M either/r = 両親も答えを知りませんでした。
+`};
+</script>
+
+<script id="logic">
+const POS = {
+  n: { name: '名詞',   c: '#1f5fa8', mean: '人・もの・こと・場所の名前。', find: 'a / the / my のうしろにいる。前置詞のうしろにもいる。', ex: 'dog, school, Emma, music',
+       ask: '人・もの・ことの名前かな？ 前に a / the / my があるか、つけられるか、ためしてみよう。', why: '人・もの・ことの名前。' },
+  o: { name: '代名詞', c: '#0f6b7d', mean: '名詞の代わりをする語。', find: 'I, you, he, she, it, we, they とその変化形（my, me, mine）。this や that も。', ex: 'he, my, them, this',
+       ask: '人やものの名前の「代わり」に使っている語かな？ だれ・何を指しているか言える？', why: '人やものの名前の代わりをしている。' },
+  v: { name: '動詞',   c: '#b83227', mean: '動き、または「〜である・〜にある」を表す語。', find: '主語のうしろにいる。過去の形に変えられる。am / is / are も動詞。', ex: 'play, went, is, has',
+       ask: '動きや「〜である」を表しているかな？ 過去の形（-ed など）に変えられるか、ためしてみよう。', why: '主語がすること、または「〜である」を表す。' },
+  x: { name: '助動詞', c: '#9a4508', mean: '動詞の前に立って、動詞を助ける語。', find: 'すぐうしろに動詞がいる。', ex: 'can, will, must, don\'t, have（have lived の have）',
+       ask: 'うしろに動詞がいて、それを助けているかな？ この語だけで動作を言っていない？', why: 'うしろの動詞を助けている。' },
+  a: { name: '形容詞', c: '#197a4b', mean: '名詞をくわしくする語。', find: '名詞の前にいる（a big dog）。または be動詞のうしろで主語のようすを言う（I am hungry）。', ex: 'big, happy, many, three',
+       ask: 'どの名詞をくわしくしているか、指でさせるかな？ させないなら、ほかの品詞かも。', why: '名詞をくわしくする。' },
+  r: { name: '副詞',   c: '#5a6600', mean: '名詞以外（動詞・形容詞・文ぜんたい）をくわしくする語。', find: '「いつ・どこで・どんなふうに・どのくらい」を1語で言う。取っても文がこわれにくい。', ex: 'fast, very, yesterday, always, not',
+       ask: '「いつ・どこで・どんなふうに・どのくらい」に1語で答えているかな？ 名詞をくわしくしているなら、ほかの品詞だよ。', why: '「いつ・どこ・どんなふうに・どのくらい」をたしている。' },
+  d: { name: '冠詞',   c: '#555555', mean: '名詞の前につく a / an / the。', find: 'この3つだけ。うしろに必ず名詞がくる。', ex: 'a, an, the',
+       ask: '冠詞は a / an / the の3つだけ。この語はそのどれかかな？', why: '冠詞は a / an / the の3つだけ。' },
+  p: { name: '前置詞', c: '#6a3d8a', mean: '名詞の前に置いて、「どこで・いつ・だれと」などを作る語。', find: 'うしろの名詞とセットになる（in the park）。', ex: 'in, at, on, to, with, for',
+       ask: 'うしろに名詞があって、セットで「どこで・いつ・だれと」になっているかな？', why: 'うしろの名詞とセットになる。' },
+  c: { name: '接続詞', c: '#9c1f66', mean: '語と語、文と文をつなぐ語。', find: '左右に同じ種類のものがある。または、うしろに「主語＋動詞」がくる。', ex: 'and, but, so, when, because, if',
+       ask: '語と語、文と文をつないでいるかな？ うしろに「主語＋動詞」がある？', why: '語と語、または文と文をつなぐ。' }
+};
+const POS_ORDER = ['n','o','d','v','x','a','r','p','c'];
+const ROLE = {
+  S: { name: '主語', r: '#ffe680', mean: '「だれが・何が」のかたまり。', find: '動詞の前にある。名詞をくわしくする語も、ぜんぶ入れる。', ex: 'The girl with long hair is ...',
+       ask: '「だれが・何が」に答えているかな？', why: '「だれが・何が」。' },
+  V: { name: '動詞', r: '#ffc9c4', mean: '「〜する・〜である」のかたまり。', find: '助動詞や not、is playing の is も、いっしょに入れる。', ex: 'can swim / is reading',
+       ask: 'この中に、主語の動作や「〜である」を言う動詞があるかな？', why: '「〜する・〜である」。助動詞もいっしょに入れる。' },
+  O: { name: '目的語', r: '#c9e0ff', mean: '「何を・だれに」のかたまり。', find: '動詞のすぐうしろにある。前に前置詞はつかない。', ex: 'bought a new bag',
+       ask: '動詞に「何を？」「だれに？」と聞いた答えかな？ 主語とイコールになるなら、ちがうラベルだよ。', why: '「何を・だれに」。' },
+  C: { name: '補語', r: '#c4ecd3', mean: '主語（か目的語）とイコールになるかたまり。', find: 'be動詞・become・look のうしろにある。', ex: 'My mother is a nurse.（母＝看護師）',
+       ask: '「主語＝これ」か「目的語＝これ」になるかな？', why: 'イコールの関係になる。' },
+  M: { name: '修飾', r: '#e2e2e2', mean: '「いつ・どこで・どんなふうに」をたすかたまり。', find: '前置詞＋名詞、または副詞。取っても文の骨組みは残る。', ex: 'in the park / yesterday',
+       ask: '取ってしまっても、文の骨組みが残るかな？ 「いつ・どこ・どんなふうに」かな？', why: '「いつ・どこ・どんなふうに」などをたす。' },
+  K: { name: 'つなぎ', r: '#ffffff', mean: '文と文をつなぐ接続詞。', find: 'うしろに新しい「主語＋動詞」が始まる。', ex: 'but / so / when / because',
+       ask: 'この語のうしろから、新しい「主語＋動詞」が始まるかな？', why: 'うしろから新しい「主語＋動詞」が始まる。' }
+};
+const ROLE_ORDER = ['S','V','O','C','M','K'];
+
+function parse(line, level) {
+  const [left, alt] = line.split(' ^ ');
+  const [body, ja] = left.split(' = ');
+  const words = [], chunks = [];
+  for (const seg of body.split(' | ')) {
+    const parts = seg.trim().split(' ');
+    const head = parts.shift();
+    const from = words.length;
+    for (const p of parts) {
+      const m = p.match(/^(.+)\/([a-z+]+)(,?)$/);
+      words.push({ w: m[1], tags: m[2].split('+'), after: m[3] });
+    }
+    chunks.push({ role: head.slice(-1), glue: head[0] === '~', from, to: words.length - 1 });
+  }
+  words[words.length - 1].after = '.';
+  // every accepted way to cut the sentence
+  let cuts = [[]];
+  for (const c of chunks) {
+    const next = [];
+    for (const cut of cuts) {
+      const prev = cut[cut.length - 1];
+      next.push([...cut, { role: c.role, from: c.from, to: c.to }]);
+      const comma = prev && words[prev.to].after === ',';
+      if (prev && !comma && (c.glue || (c.role === 'M' && prev.role === 'M')))
+        next.push([...cut.slice(0, -1), { role: prev.role, from: prev.from, to: c.to }]);
+    }
+    cuts = next;
+  }
+  if (alt) {
+    let i = 0;
+    cuts.push(alt.trim().split(' ').map(t => { const n = +t.slice(1); const o = { role: t[0], from: i, to: i + n - 1 }; i += n; return o; }));
+  }
+  return { level, words, chunks, cuts, ja: ja.trim() };
+}
+const ALL = [4, 3].flatMap(l => DATA[l].trim().split('\n').map(x => parse(x, l)));
+
+/* ---- explanations built from the parsed sentence ---- */
+const WORD_WHY = {
+  not: '「〜ない」と打ち消す語。not は副詞のなかま。',
+  yesterday: '前置詞なしで「いつ」を言えるので副詞。', today: '前置詞なしで「いつ」を言えるので副詞。', tomorrow: '前置詞なしで「いつ」を言えるので副詞。',
+  home: null, there: '「そこへ」と1語で「どこ」を言うので副詞。', either: '「〜もない」と、文ぜんたいにたしている。',
+  "isn't": 'is と not が合体した形。中心は is なので動詞。',
+  up: 'get up / pick up のように、動詞とセットで1つの意味を作る副詞。', ago: '「〜前に」と「いつ」を作る副詞。'
+};
+function wordWhy(q, i) {
+  const { w, tags } = q.words[i], t = tags[0], lw = w.toLowerCase();
+  const ch = q.chunks.find(c => i >= c.from && i <= c.to);
+  const seq = q.words.slice(i + 1, ch.to + 1);
+  const nextOf = t2 => { const f = seq.find(x => t2.includes(x.tags[0])); return f && f.w; };
+  const right = seq[0];
+  if (t === 'r' && lw === 'home') return '「家へ」と1語で「どこ」を言う。go to home と言わないのは、副詞だから。';
+  if (t === 'n' && lw === 'home') return 'at のうしろにいるので、ここでは名詞。（come home の home は副詞）';
+  if (WORD_WHY[lw]) return WORD_WHY[lw];
+  if (t === 'd') return `うしろの名詞 ${nextOf(['n']) || ''} につく。${POS.d.why}`.replace('名詞  につく。', '');
+  if (t === 'a') {
+    // the noun it describes: last noun of the run directly after it
+    let j = 0; while (seq[j] && ['a','r'].includes(seq[j].tags[0])) j++;
+    while (seq[j] && seq[j].tags[0] === 'n' && seq[j + 1] && seq[j + 1].tags[0] === 'n') j++;
+    if (seq[j] && ['n','o'].includes(seq[j].tags[0])) return `うしろの ${seq[j].w} をくわしくしている。`;
+    const o = q.chunks.filter(c => c.role === 'O' && c.to === ch.from - 1)[0];
+    return o && ch.role === 'C' ? '前の目的語のようすを言っている。' : '主語のようすを言っている。';
+  }
+  if (t === 'o' && tags.includes('a')) return `「だれの」を表して、うしろの名詞 ${nextOf(['n'])} につく。（形容詞と答えても正解）`;
+  if (t === 'o' && ['who','which','that'].includes(lw)) return `前の名詞 ${q.words[i-1].w} をもう一度うけて、説明を始める語（関係代名詞）。`;
+  if (t === 'p') {
+    // through the noun it governs: "her room", "the summer vacation"
+    let j = seq.findIndex(x => x.tags[0] === 'n' || x.tags.join('+') === 'o');
+    while (seq[j + 1] && seq[j].tags[0] === 'n' && seq[j + 1].tags[0] === 'n') j++;
+    return `うしろの ${seq.slice(0, j + 1).map(x => x.w).join(' ')} とセットになる。`;
+  }
+  if (t === 'x') return `うしろの動詞 ${nextOf(['v'])} を助けている。`;
+  if (t === 'v' && tags.includes('x')) return `うしろの ${nextOf(['v'])} とセットの be動詞。（助動詞と答えても正解）`;
+  if (t === 'r' && right && ['a','r'].includes(right.tags[0])) return `うしろの ${right.w} の程度を言っている。`;
+  if (t === 'c' && tags.includes('p')) return '「〜よりも」と、くらべる相手をつなぐ。（前置詞と答えても正解）';
+  if (t === 'c' && lw === 'both') return 'both A and B の形で、and とセットになる接続詞。';
+  if (t === 'c') return ch.role === 'K' ? '文と文をつないでいる。うしろに「主語＋動詞」がある。' : '左右の語をつないでいる。';
+  if (t === 'n' && tags.includes('a')) return '前置詞のうしろで「〜時」を表す数。（形容詞と答えても正解）';
+  if (t === 'n' && right && right.tags[0] === 'n') return `ものごとの名前。うしろの ${right.w} とくっついて1つの名前になる。`;
+  if (t === 'n' && i > ch.from) {
+    const b = q.words[i - 1], bt = b.tags[0];
+    if (bt === 'd' || b.tags.join('+') === 'o+a') return `${b.w} のうしろにいる。${POS.n.why}`;
+    if (bt === 'p') return `前置詞 ${b.w} のうしろにいる。${POS.n.why}`;
+  }
+  return POS[t].why;
+}
+const text = (q, c) => q.words.slice(c.from, c.to + 1).map(x => x.w).join(' ');
+function chunkWhy(q, cut, k) {
+  const c = cut[k], first = q.words[c.from].tags[0];
+  if (c.role === 'S') return `「だれが・何が」。次の動詞 ${text(q, cut.slice(k).find(x => x.role === 'V'))} の主語。`;
+  if (c.role === 'M' && first === 'p') return `前置詞 ${q.words[c.from].w} から始まる、つけたしのかたまり。`;
+  if (c.role === 'M' && first === 't') return '「〜するために」と目的をたしている。';
+  if (c.role === 'M' && first === 'c') return 'くらべる相手をたしている。';
+  if (c.role === 'O') { const v = cut.slice(0, k).reverse().find(x => x.role === 'V'); return `${text(q, v)} に「何を・だれに？」と聞いた答え。`; }
+  if (c.role === 'C') { const p = cut[k - 1]; return p.role === 'O' ? `「${text(q, p)} ＝ これ」の関係。` : '「主語 ＝ これ」の関係。'; }
+  return ROLE[c.role].why;
+}
+
+/* ---- judging ---- */
+const same = (a, b) => a.from === b.from && a.to === b.to;
+function judgeChunks(q, mine) {
+  let best = null, score = -1;
+  for (const cut of q.cuts) {
+    const s = mine.reduce((n, m) => { const h = cut.find(c => same(c, m)); return n + (h ? (h.role === m.role ? 3 : 1) : 0); }, 0);
+    if (s > score) { score = s; best = cut; }
+  }
+  return { cut: best, marks: mine.map(m => { const h = best.find(c => same(c, m)); return !h ? 'cut' : h.role === m.role ? 'ok' : 'label'; }) };
+}
+function cutHint(q, m, cut) {
+  const last = q.words[m.to], nx = q.words[m.to + 1], t = last.tags[0];
+  if (['d','p','x','t'].includes(t) && nx) return `「${last.w}」で終わっている。${last.w} とセットの語が、まだうしろにあるよ。`;
+  const inside = cut.filter(c => c.from <= m.to && c.to >= m.from);
+  if (inside.length > 1) return '役目のちがうものが、いっしょに入っていないかな？ 切れ目を1つずつ見直そう。';
+  return 'まだつづきがあるみたい。前やうしろの語も、いっしょに入らないかな？';
+}
+</script>
+
+<script id="ui">
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('eg-drill') || '{}'); } catch { return {}; } },
+  set(v) { try { localStorage.setItem('eg-drill', JSON.stringify(v)); } catch {} }
+};
+const cfg = Object.assign({ level: '4', mode: 'both' }, store.get());
+const NOTE = {
+  pos: '1語ずつ、品詞をえらびます。',
+  both: '1語ずつ品詞をえらんだあと、同じ文をかたまりに分けます。',
+  chunk: '品詞は最初から出ています。文をかたまりに分けます。'
+};
+let deck = [], q, step, solved = 0;
+let ans, marks, sel, judged, done, chunks, range, showJa, result;
+
+function refList(box, map, order, role) {
+  box.replaceChildren(...order.map(k => {
+    const d = el('div'), dt = el('dt'), dd = el('dd', '', map[k].mean + map[k].find), p = el('span', 'pill' + (role ? ' role' : ''), map[k].name);
+    p.style.setProperty(role ? '--r' : '--c', role ? map[k].r : map[k].c);
+    dt.append(p); dd.append(el('i', '', '例: ' + map[k].ex)); d.append(dt, dd); return d;
+  }));
+}
+refList(document.querySelector('[data-ref=pos]'), POS, POS_ORDER);
+refList(document.querySelector('[data-ref=role]'), ROLE, ROLE_ORDER, true);
+
+function drawHome() {
+  for (const [id, key] of [['segLevel', 'level'], ['segMode', 'mode']])
+    $(id).querySelectorAll('button').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.v === cfg[key]);
+      b.onclick = () => { cfg[key] = b.dataset.v; store.set(cfg); drawHome(); };
+    });
+  $('modeNote').textContent = NOTE[cfg.mode];
+}
+drawHome();
+
+function newSentence() {
+  if (!deck.length) {
+    deck = ALL.filter(x => cfg.level === 'all' || x.level === +cfg.level);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    if (deck.length > 1 && deck[deck.length - 1] === q) deck.reverse();
+  }
+  q = deck.pop(); showJa = false;
+  startStep(cfg.mode === 'chunk' ? 'chunk' : 'pos');
+}
+function startStep(s) {
+  step = s; judged = false; done = false; result = null; chunks = []; range = null;
+  ans = q.words.map(w => w.tags[0] === 't' ? 't' : null);
+  marks = q.words.map(() => null);
+  sel = ans.indexOf(null);
+  draw(); scrollTo(0, 0);
+}
+
+/* ---- step 1: parts of speech ---- */
+function pickPos(k) {
+  if (sel < 0) return;
+  ans[sel] = k; marks[sel] = null;
+  const n = ans.length, open = i => ans[i] === null || marks[i] === 'ng';
+  let nx = -1;
+  for (let d = 1; d <= n; d++) if (open((sel + d) % n)) { nx = (sel + d) % n; break; }
+  if (nx >= 0) sel = nx;
+  draw();
+}
+function judgePos() {
+  marks = q.words.map((w, i) => ans[i] === 't' ? null : w.tags.includes(ans[i]) ? 'ok' : 'ng');
+  judged = true;
+  if (!marks.includes('ng')) finish(true); else { sel = marks.indexOf('ng'); draw(); }
+}
+/* ---- step 2: chunks ---- */
+const chunkAt = i => chunks.findIndex(c => i >= c.from && i <= c.to);
+function tapWord(i) {
+  const k = chunkAt(i);
+  if (k >= 0) {
+    if (chunks[k].mark === 'ok') return;
+    // reopen the box: its words become free and selected
+    range = { from: chunks[k].from, to: chunks[k].to, fresh: true };
+    chunks.splice(k, 1);
+  } else if (!range || range.fresh || range.from !== range.to) range = { from: i, to: i };
+  else {
+    const a = Math.min(range.from, i), b = Math.max(range.from, i);
+    range = chunks.some(c => c.to >= a && c.from <= b) ? { from: i, to: i } : { from: a, to: b };
+  }
+  draw();
+}
+function pickRole(k) {
+  if (!range) return;
+  chunks.push({ role: k, from: range.from, to: range.to });
+  chunks.sort((a, b) => a.from - b.from); range = null; draw();
+}
+function judgeCut() {
+  const r = judgeChunks(q, chunks); result = r;
+  chunks.forEach((c, i) => { c.mark = r.marks[i] === 'ok' ? 'ok' : 'ng'; c.kind = r.marks[i]; });
+  judged = true;
+  if (r.marks.every(m => m === 'ok')) finish(true); else draw();
+}
+function finish(good) {
+  done = good ? 'good' : 'shown'; sel = -1; range = null; showJa = true;
+  if (!good) {
+    if (step === 'pos') { ans = q.words.map(w => w.tags[0]); }
+    else { chunks = (result ? result.cut : q.cuts[0]).map(c => ({ ...c })); }
+  }
+  if (step === 'chunk' || cfg.mode === 'pos') solved++;
+  draw();
+}
+
+/* ---- drawing ---- */
+function wordBtn(i, tag, cls, onTap) {
+  const w = q.words[i], b = el('button', 'word ' + (cls || ''));
+  b.append(el('b', '', w.w + w.after));
+  const s = el('small', '', tag === 't' ? '不定詞' : tag ? POS[tag].name : '？');
+  if (tag && tag !== 't') { s.classList.add('tag'); s.style.setProperty('--c', POS[tag].c); }
+  b.append(s);
+  if (onTap) b.onclick = onTap; else b.disabled = true;
+  return b;
+}
+const mark = m => el('span', 'mark', m === 'ok' ? '○' : '×');
+function note(head, pill, isRole, body) {
+  const li = el('li'); li.append(el('b', '', head));
+  if (pill) { const p = el('span', 'pill' + (isRole ? ' role' : ''), pill.name); p.style.setProperty(isRole ? '--r' : '--c', isRole ? pill.r : pill.c); li.append(p); }
+  li.append(el('span', 'why', body)); return li;
+}
+function draw() {
+  $('count').textContent = `${solved + (done && (step === 'chunk' || cfg.mode === 'pos') ? 0 : 1)}文目`;
+  const pos = step === 'pos';
+  $('stepTitle').textContent = pos ? '1語ずつ、品詞をえらぼう' : 'かたまりに分けて、役目をえらぼう';
+  const left = pos ? marks.filter(m => m === 'ng').length : chunks.filter(c => c.mark === 'ng').length;
+  $('guide').textContent = done ? '' : left ? `×があと${left}つ。文の下にヒントがあるよ。` + (pos ? '' : '直すかたまりをおすと、ほどける。') : pos ? '赤いわくの語の品詞を、下のボタンでえらぶ。語をおすと、そこにもどれる。'
+    : '最初の語と最後の語をおしてから、下の役目をおす。1語だけなら、その語をおすだけ。やり直すときは、かたまりをおす。';
+  const S = $('sentence'); S.replaceChildren();
+  if (pos) q.words.forEach((w, i) => {
+    const locked = done || ans[i] === 't' || marks[i] === 'ok';
+    const b = wordBtn(i, ans[i], [i === sel ? 'sel' : '', marks[i] || ''].join(' '), locked ? null : () => { sel = i; draw(); });
+    if (marks[i]) b.append(mark(marks[i]));
+    if (i === sel) b.setAttribute('aria-current', 'true');
+    S.append(b);
+  });
+  else for (let i = 0; i < q.words.length; i++) {
+    const c = chunks[chunkAt(i)];
+    if (!c) { const on = range && i >= range.from && i <= range.to; S.append(wordBtn(i, q.words[i].tags[0], on ? 'sel' : '', () => tapWord(i))); continue; }
+    const box = el('div', 'chunk ' + (c.mark || '')); box.style.setProperty('--r', ROLE[c.role].r);
+    box.append(el('span', 'cap', ROLE[c.role].name));
+    for (let j = c.from; j <= c.to; j++) { const n = j; box.append(wordBtn(j, q.words[j].tags[0], '', done || c.mark === 'ok' ? null : () => tapWord(n))); }
+    if (c.mark) box.append(mark(c.mark));
+    S.append(box); i = c.to;
+  }
+
+  const J = $('jaBox'); J.replaceChildren();
+  if (showJa) J.append(el('p', 'ja', q.ja));
+  else { const b = el('button', 'linkbtn', '日本語の意味を見る'); b.onclick = () => { showJa = true; draw(); }; J.append(b); }
+
+  const F = $('feedback'), ul = el('ul', 'notes'); F.replaceChildren();
+  if (done) {
+    F.append(el('p', 'result ' + (done === 'good' ? 'good' : ''), done === 'good' ? 'ぜんぶ正解！' : '答え'));
+    if (pos) q.words.forEach((w, i) => { if (w.tags[0] !== 't') ul.append(note(w.w, POS[w.tags[0]], false, wordWhy(q, i))); else ul.append(note('to', null, false, 'うしろの動詞とセットの to（不定詞）。前置詞の to とは別もの。')); });
+    else chunks.forEach((c, k) => ul.append(note(text(q, c), ROLE[c.role], true, chunkWhy(q, chunks, k))));
+    F.append(ul);
+  } else if (judged) {
+    if (pos) marks.forEach((m, i) => { if (m === 'ng') ul.append(note(q.words[i].w, POS[ans[i]], false, POS[ans[i]].ask)); });
+    else chunks.forEach(c => { if (c.mark === 'ng') ul.append(note(text(q, c), ROLE[c.role], true, c.kind === 'cut' ? cutHint(q, c, result.cut) : 'くくり方は合っている。' + ROLE[c.role].ask)); });
+    if (ul.children.length) F.append(el('p', 'result bad', `あと${ul.children.length}つ。もう一度考えてみよう`), ul);
+  }
+
+  const P = $('palette'), A = $('actions'); P.replaceChildren(); A.replaceChildren();
+  P.hidden = !!done; P.className = 'palette' + (pos ? '' : ' roles');
+  const act = (label, fn, cls, off) => { const b = el('button', 'btn ' + (cls || ''), label); b.onclick = fn; b.disabled = !!off; A.append(b); };
+  if (done) {
+    if (pos && cfg.mode === 'both') act('つぎは、かたまり', () => startStep('chunk'));
+    else act('つぎの文', newSentence);
+    return;
+  }
+  (pos ? POS_ORDER : ROLE_ORDER).forEach(k => {
+    const d = pos ? POS[k] : ROLE[k], b = el('button', '', d.name);
+    b.style.setProperty(pos ? '--c' : '--r', pos ? d.c : d.r);
+    b.disabled = pos ? sel < 0 : !range; b.onclick = () => pos ? pickPos(k) : pickRole(k); P.append(b);
+  });
+  if (judged) act('答えを見る', () => finish(false), 'second');
+  const ready = pos ? !ans.includes(null) && !marks.includes('ng')
+    : chunks.reduce((n, c) => n + c.to - c.from + 1, 0) === q.words.length && !chunks.some(c => c.mark === 'ng');
+  act('判定する', pos ? judgePos : judgeCut, '', !ready);
+}
+
+$('start').onclick = () => { deck = []; solved = 0; $('home').hidden = true; $('play').hidden = false; newSentence(); };
+$('quit').onclick = () => { $('play').hidden = true; $('home').hidden = false; scrollTo(0, 0); };
+$('help').onclick = () => {
+  const pos = step === 'pos';
+  $('sheetTitle').textContent = pos ? '品詞の見分け方' : 'かたまりの見分け方';
+  refList($('sheetRef'), pos ? POS : ROLE, pos ? POS_ORDER : ROLE_ORDER, !pos);
+  $('sheet').showModal(); $('sheet').scrollTop = 0;
+};
+$('sheetClose').onclick = () => $('sheet').close();
+$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close(); };
+</script>
+</body>
+</html>
