@@ -74,6 +74,12 @@ p { margin: 0 0 var(--s2); }
 .result { font-size: 20px; font-weight: 700; margin: 0 0 var(--s1); }
 .result.good { color: var(--plus); } .result.bad { color: var(--minus); }
 
+/* name */
+.field { width: 100%; height: 56px; font: inherit; padding: 0 var(--s2); border: 2px solid var(--line-ui); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+.names { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--s1) 0 0; }
+.names button { min-height: var(--tap); padding: 0 var(--s2); border-radius: 24px; border: 2px solid var(--line-ui); background: var(--bg); font-size: 16px; }
+.names button[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
+
 /* bottom dock */
 .dock { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); margin: 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) max(var(--s1), env(safe-area-inset-bottom)); }
 .palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
@@ -102,6 +108,14 @@ dialog .btn { position: sticky; bottom: 0; margin-top: var(--s2); }
 <main id="home">
   <h1>英文の品詞とかたまり</h1>
   <p>意味がわからない文でも、「この語は名詞」「ここまでが主語」と見ぬく練習です。</p>
+
+  <section id="who" hidden>
+    <h2><label for="name">ニックネーム</label></h2>
+    <input class="field" id="name" maxlength="12" autocomplete="off">
+    <div class="names" id="names"></div>
+    <p class="sub" style="margin-top:8px">入れると、練習の結果（正解した語・まちがえた語・日時）が、このページを作った人に届きます。本名は入れないでね。空のままなら、何も送りません。</p>
+    <p class="sub" id="pending" role="status"></p>
+  </section>
 
   <h2>文のレベル</h2>
   <div class="seg" id="segLevel" role="group" aria-label="文のレベル">
@@ -441,6 +455,63 @@ const NOTE = {
 let deck = [], q, step, solved = 0;
 let ans, marks, sel, judged, done, chunks, range, showJa, result;
 
+/* ---- practice log ----
+   One record per finished step. Kept on the device until the receiver confirms it. */
+let ENDPOINT = 'https://script.google.com/macros/s/AKfycby7ilb0rvJ0RxGjUSRMx-oy4tvk7aPwN8Bwiu1nMuOALXrISsBHP8d3-B0X8czQnqb-/exec';
+const QKEY = 'eg-queue';
+const queue = {
+  get() { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch { return []; } },
+  set(v) { try { localStorage.setItem(QKEY, JSON.stringify(v.slice(-300))); } catch {} }
+};
+let first = null, tries = 0, startedAt = 0, sending = false;
+const cleanName = s => (s || '').normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 12);
+
+function noteTry(items) { tries++; if (!first) first = items; }
+function record(end) {
+  if (!ENDPOINT || !cfg.name || !first) return;
+  const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12).padEnd(8, '0');
+  queue.set([...queue.get(), {
+    id, at: Date.now(), name: cfg.name, level: q.level, step: step === 'pos' ? '品詞' : 'かたまり',
+    sentence: q.words.map(w => w.w + w.after).join(' '), items: first, tries, end,
+    sec: Math.round((Date.now() - startedAt) / 1000)
+  }]);
+  first = null; flush();
+}
+async function flush() {
+  if (!ENDPOINT || sending) return;
+  sending = true;
+  try {
+    for (let rows; (rows = queue.get().slice(0, 20)).length;) {
+      // text/plain keeps this a simple request (Apps Script answers no preflight)
+      const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ rows }), signal: AbortSignal.timeout(30000) });
+      const r = await res.json();
+      if (!r.ok || !Array.isArray(r.ids) || !r.ids.length) break;
+      const sent = new Set(r.ids); queue.set(queue.get().filter(x => !sent.has(x.id)));
+    }
+  } catch {} // offline: stays queued, sent next time
+  sending = false; drawPending();
+}
+function drawPending() {
+  const n = queue.get().length;
+  $('pending').textContent = n ? `まだ送れていない結果が${n}件あります。ネットにつながると、自動で送ります。` : '';
+}
+function setName(v) {
+  cfg.name = cleanName(v);
+  if (cfg.name) cfg.names = [cfg.name, ...(cfg.names || []).filter(x => x !== cfg.name)].slice(0, 5);
+  store.set(cfg); $('name').value = cfg.name; drawNames();
+}
+function drawNames() {
+  $('who').hidden = !ENDPOINT;
+  $('names').replaceChildren(...(cfg.names || []).map(n => {
+    const b = el('button', '', n); b.setAttribute('aria-pressed', n === cfg.name); b.onclick = () => setName(n); return b;
+  }));
+  drawPending();
+}
+$('name').value = cfg.name || '';
+$('name').onchange = () => setName($('name').value);
+drawNames(); flush();
+addEventListener('online', flush);
+
 function refList(box, map, order, role) {
   box.replaceChildren(...order.map(k => {
     const d = el('div'), dt = el('dt'), dd = el('dd', '', map[k].mean + map[k].find), p = el('span', 'pill' + (role ? ' role' : ''), map[k].name);
@@ -475,6 +546,7 @@ function startStep(s) {
   ans = q.words.map(w => w.tags[0] === 't' ? 't' : null);
   marks = q.words.map(() => null);
   sel = ans.indexOf(null);
+  first = null; tries = 0; startedAt = Date.now();
   draw(); scrollTo(0, 0);
 }
 
@@ -491,6 +563,7 @@ function pickPos(k) {
 function judgePos() {
   marks = q.words.map((w, i) => ans[i] === 't' ? null : w.tags.includes(ans[i]) ? 'ok' : 'ng');
   judged = true;
+  noteTry(q.words.flatMap((w, i) => ans[i] === 't' ? [] : [{ t: w.w, a: POS[w.tags[0]].name, p: POS[ans[i]].name, ok: marks[i] === 'ok' ? 1 : 0 }]));
   if (!marks.includes('ng')) finish(true); else { sel = marks.indexOf('ng'); draw(); }
 }
 /* ---- step 2: chunks ---- */
@@ -518,6 +591,10 @@ function judgeCut() {
   const r = judgeChunks(q, chunks); result = r;
   chunks.forEach((c, i) => { c.mark = r.marks[i] === 'ok' ? 'ok' : 'ng'; c.kind = r.marks[i]; });
   judged = true;
+  noteTry(r.cut.map(c => {
+    const m = chunks.find(x => same(x, c));
+    return { t: text(q, c), a: ROLE[c.role].name, p: m ? ROLE[m.role].name : '区切りちがい', ok: m && m.role === c.role ? 1 : 0 };
+  }));
   if (r.marks.every(m => m === 'ok')) finish(true); else draw();
 }
 function finish(good) {
@@ -527,6 +604,7 @@ function finish(good) {
     else { chunks = (result ? result.cut : q.cuts[0]).map(c => ({ ...c })); }
   }
   if (step === 'chunk' || cfg.mode === 'pos') solved++;
+  record(good ? '全問正解' : '答えを見た');
   draw();
 }
 
@@ -547,7 +625,7 @@ function note(head, pill, isRole, body) {
   li.append(el('span', 'why', body)); return li;
 }
 function draw() {
-  $('count').textContent = `${solved + (done && (step === 'chunk' || cfg.mode === 'pos') ? 0 : 1)}文目`;
+  $('count').textContent = (ENDPOINT && cfg.name ? cfg.name + '　' : '') + `${solved + (done && (step === 'chunk' || cfg.mode === 'pos') ? 0 : 1)}文目`;
   const pos = step === 'pos';
   $('stepTitle').textContent = pos ? '1語ずつ、品詞をえらぼう' : 'かたまりに分けて、役目をえらぼう';
   const left = pos ? marks.filter(m => m === 'ng').length : chunks.filter(c => c.mark === 'ng').length;
@@ -606,8 +684,8 @@ function draw() {
   act('判定する', pos ? judgePos : judgeCut, '', !ready);
 }
 
-$('start').onclick = () => { deck = []; solved = 0; $('home').hidden = true; $('play').hidden = false; newSentence(); };
-$('quit').onclick = () => { $('play').hidden = true; $('home').hidden = false; scrollTo(0, 0); };
+$('start').onclick = () => { setName($('name').value); deck = []; solved = 0; $('home').hidden = true; $('play').hidden = false; newSentence(); };
+$('quit').onclick = () => { if (!done) record('とちゅうでやめた'); drawPending(); $('play').hidden = true; $('home').hidden = false; scrollTo(0, 0); };
 $('help').onclick = () => {
   const pos = step === 'pos';
   $('sheetTitle').textContent = pos ? '品詞の見分け方' : 'かたまりの見分け方';
