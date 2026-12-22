@@ -44,6 +44,7 @@ p { margin: 0 0 var(--s2); }
 /* sentence */
 .sentence { display: flex; flex-wrap: wrap; gap: 12px 8px; margin: 0 0 var(--s2); }
 .word { position: relative; border: 2px solid var(--line-ui); border-radius: 8px; background: var(--bg); padding: 4px 8px; min-width: 56px; min-height: 68px; text-align: center; }
+.word { scroll-margin: 80px 0 330px; }
 .word b { display: block; font-size: 22px; line-height: 1.4; }
 .word small { display: block; font-size: 16px; font-weight: 700; line-height: 1.5; color: var(--text-sub); }
 .word small.tag { background: var(--c); color: #fff; border-radius: 4px; padding: 0 4px; }
@@ -84,6 +85,9 @@ p { margin: 0 0 var(--s2); }
 .dock { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); margin: 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) max(var(--s1), env(safe-area-inset-bottom)); }
 .palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
 .palette button { min-height: var(--tap); border-radius: 8px; border: 0; background: var(--c); color: #fff; font-size: 18px; font-weight: 700; line-height: 1.2; padding: 0 4px; }
+.palette:not(.roles) { grid-template-columns: repeat(6, 1fr); }
+.palette:not(.roles) button { grid-column: span 3; }
+.palette:not(.roles) button:nth-child(n+7) { grid-column: span 2; }
 .palette.roles button { background: var(--r); color: var(--text); border: 2px solid var(--text); }
 .palette button:disabled { opacity: .4; cursor: default; }
 .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
@@ -306,7 +310,7 @@ const POS = {
   c: { name: '接続詞', c: '#9c1f66', mean: '語と語、文と文をつなぐ語。', find: '左右に同じ種類のものがある。または、うしろに「主語＋動詞」がくる。', ex: 'and, but, so, when, because, if',
        ask: '語と語、文と文をつないでいるかな？ うしろに「主語＋動詞」がある？', why: '語と語、または文と文をつなぐ。' }
 };
-const POS_ORDER = ['n','o','d','v','x','a','r','p','c'];
+const POS_ORDER = ['n','o','v','x','a','r','p','d','c'];
 const ROLE = {
   S: { name: '主語', r: '#ffe680', mean: '「だれが・何が」のかたまり。', find: '動詞の前にある。名詞をくわしくする語も、ぜんぶ入れる。', ex: 'The girl with long hair is ...',
        ask: '「だれが・何が」に答えているかな？', why: '「だれが・何が」。' },
@@ -558,6 +562,7 @@ function pickPos(k) {
   let nx = -1;
   for (let d = 1; d <= n; d++) if (open((sel + d) % n)) { nx = (sel + d) % n; break; }
   if (nx >= 0) sel = nx;
+  setTimeout(() => document.querySelector('#sentence .sel')?.scrollIntoView({ block: 'nearest' }));
   draw();
 }
 function judgePos() {
