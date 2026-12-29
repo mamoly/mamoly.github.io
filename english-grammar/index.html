@@ -31,6 +31,7 @@ p { margin: 0 0 var(--s2); }
 .appbar span { font-size: 16px; font-weight: 700; }
 
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg-sub); border-radius: var(--radius); padding: 4px; margin: 0 0 var(--s2); }
+#segMode { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: 4px; }
 .seg button { font-size: 16px; font-weight: 700; min-height: var(--tap); border: 0; border-radius: 8px; background: none; color: var(--text-sub); }
 .seg button[aria-pressed=true] { background: var(--bg); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 
@@ -81,6 +82,12 @@ p { margin: 0 0 var(--s2); }
 .names button { min-height: var(--tap); padding: 0 var(--s2); border-radius: 24px; border: 2px solid var(--line-ui); background: var(--bg); font-size: 16px; }
 .names button[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
 
+/* fill in the blank */
+.gapline { font-size: 26px; font-weight: 700; line-height: 1.9; margin: var(--s2) 0; }
+.gap { display: inline-block; min-width: 96px; text-align: center; line-height: 1.4; padding: 2px 8px; border: 3px dashed var(--accent); border-radius: 8px; background: var(--accent-sub); color: var(--accent); }
+.gap.filled { border: 3px solid var(--c); background: var(--bg); color: var(--text); }
+.gap small { display: block; font-size: 16px; line-height: 1.4; color: #fff; background: var(--c); border-radius: 4px; }
+
 /* bottom dock */
 .dock { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); margin: 0 calc(var(--s2) * -1); padding: var(--s1) var(--s2) max(var(--s1), env(safe-area-inset-bottom)); }
 .palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
@@ -88,6 +95,8 @@ p { margin: 0 0 var(--s2); }
 .palette:not(.roles) { grid-template-columns: repeat(6, 1fr); }
 .palette:not(.roles) button { grid-column: span 3; }
 .palette:not(.roles) button:nth-child(n+7) { grid-column: span 2; }
+.palette.four { grid-template-columns: 1fr 1fr !important; }
+.palette.four button { grid-column: auto !important; min-height: 60px; font-size: 20px; }
 .palette.roles button { background: var(--r); color: var(--text); border: 2px solid var(--text); }
 .palette button:disabled { opacity: .4; cursor: default; }
 .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
@@ -127,7 +136,7 @@ dialog .btn { position: sticky; bottom: 0; margin-top: var(--s2); }
   </div>
   <h2>練習すること</h2>
   <div class="seg" id="segMode" role="group" aria-label="練習すること">
-    <button data-v="pos">品詞だけ</button><button data-v="both">両方</button><button data-v="chunk">かたまりだけ</button>
+    <button data-v="pos">品詞だけ</button><button data-v="both">両方</button><button data-v="chunk">かたまりだけ</button><button data-v="fill">穴うめ</button>
   </div>
   <p class="sub" id="modeNote"></p>
   <button class="btn" id="start">はじめる</button>
@@ -161,131 +170,132 @@ dialog .btn { position: sticky; bottom: 0; margin-top: var(--s2); }
 /* 1行 = 1文。「役目 語/品詞 語/品詞 | 役目 … = 日本語 ^ 別の正しい区切り」
    役目: S主語 V動詞 O目的語 C補語 M修飾 K文のつなぎ
    品詞: n名詞 o代名詞 v動詞 x助動詞 a形容詞 r副詞 d冠詞 p前置詞 c接続詞 t不定詞のto（最初から表示）
-   「o+a」= どちらも正解（先頭が代表）。「~M」= 前のかたまりにくっつけても正解。M と M のとなり合わせは自動で両方正解 */
+   「o+a」= どちらも正解（先頭が代表）。「~M」= 前のかたまりにくっつけても正解。M と M のとなり合わせは自動で両方正解。
+   「語/n*oa」= 穴うめに使う語。* のうしろは、その穴に入りうるほかの品詞（答えが割れるので選択肢に出さない） */
 const DATA = {
 4: `
-S My/o+a brother/n | V plays/v | O soccer/n | M after/p school/n = 兄は放課後にサッカーをします。
-S The/d small/a dog/n | V runs/v | M in/p the/d park/n = その小さい犬は公園で走ります。
-S Emma/n | V bought/v | O a/d new/a bag/n | M yesterday/r = エマは昨日、新しいかばんを買いました。
-S I/o | V am/v | C hungry/a = 私はおなかがすいています。
-S My/o+a mother/n | V is/v | C a/d nurse/n = 母は看護師です。
-S We/o | V visited/v | O the/d old/a museum/n | M last/a Sunday/n = 私たちはこの前の日曜日に、その古い博物館を訪れました。
-S He/o | V can/x swim/v | M very/r fast/r = 彼はとても速く泳げます。
-S The/d blue/a cup/n | V is/v | C mine/o = その青いカップは私のものです。
-S She/o | V will/x visit/v | O her/o+a aunt/n | M tomorrow/r = 彼女は明日、おばを訪ねるつもりです。
-S I/o | V don't/x eat/v | O breakfast/n | M on/p Sundays/n = 私は日曜日には朝食を食べません。
-S Tom/n and/c I/o | V are/v | C good/a friends/n = トムと私は仲のよい友だちです。
-S My/o+a father/n | V cooked/v | O dinner/n | M for/p us/o = 父は私たちに夕食を作ってくれました。
-S The/d library/n | V is/v | M near/p the/d station/n = 図書館は駅の近くにあります。
-S I/o | M usually/r | V walk/v | M to/p school/n = 私はたいてい歩いて学校へ行きます。
-S Those/a flowers/n | V are/v | C very/r beautiful/a = あれらの花はとても美しいです。
-S My/o+a sister/n | V is/v+x reading/v | O a/d book/n | M in/p her/o+a room/n = 姉は自分の部屋で本を読んでいます。
-S Ken/n | V drank/v | O a/d cup/n of/p tea/n = ケンはお茶を1杯飲みました。
-S They/o | V sang/v | O a/d famous/a song/n | M at/p the/d party/n = 彼らはパーティーで有名な歌を歌いました。
-S The/d movie/n | V was/v | C long/a and/c boring/a = その映画は長くてたいくつでした。
-S My/o+a grandfather/n | V has/v | O three/a cats/n = 祖父はネコを3びき飼っています。
-S I/o | V was/v | C tired/a, | K but/c | S I/o | V finished/v | O my/o+a homework/n = 私はつかれていましたが、宿題を終えました。
-S It/o | V was/v | C cold/a, | K so/c | S we/o | V stayed/v | M at/p home/n = 寒かったので、私たちは家にいました。
-S Lisa/n | V likes/v | O music/n, | K and/c | S her/o+a brother/n | V likes/v | O sports/n = リサは音楽が好きで、彼女の弟はスポーツが好きです。
-K When/c | S I/o | V came/v | M home/r, | S my/o+a father/n | V was/v+x cooking/v = 私が帰ってきたとき、父は料理をしていました。
-S I/o | V was/v | M in/p the/d bath/n | K when/c | S you/o | V called/v | O me/o = あなたが電話をくれたとき、私はおふろに入っていました。
-S Mike/n | V didn't/x come/v | M to/p school/n | K because/c | S he/o | V was/v | C sick/a = マイクは具合が悪かったので、学校に来ませんでした。
-S This/o | V is/v | C my/o+a favorite/a picture/n = これは私のお気に入りの絵です。
-S The/d boys/n | V are/v+x playing/v | O baseball/n | M now/r = その男の子たちは今、野球をしています。
-S My/o+a uncle/n | V lives/v | M in/p a/d big/a city/n = おじは大きな都市に住んでいます。
-S Our/o+a teacher/n | V told/v | O us/o | O an/d interesting/a story/n = 先生は私たちにおもしろい話をしてくれました。
-S Anna/n | V gave/v | O me/o | O a/d present/n = アナは私にプレゼントをくれました。
-S My/o+a grandmother/n | V sent/v | O some/a apples/n | M to/p us/o = 祖母は私たちにリンゴを送ってくれました。
-S The/d baby/n | V slept/v | M well/r | M last/a night/n = その赤ちゃんは昨夜よくねむりました。
-S He/o | V opened/v | O the/d window/n | M slowly/r = 彼はゆっくり窓を開けました。
-S The/d girl/n with/p long/a hair/n | V is/v | C my/o+a cousin/n = 長い髪のその女の子は、私のいとこです。
-S The/d book/n on/p the/d desk/n | V is/v | C very/r old/a = 机の上のその本は、とても古いです。
-S Many/a people/n | V came/v | M to/p the/d concert/n = たくさんの人がコンサートに来ました。
-S My/o+a bike/n | V is/v | C newer/a | ~M than/c+p yours/o = 私の自転車はあなたのより新しいです。
-S Ken/n | V is/v | C taller/a | ~M than/c+p his/o+a father/n = ケンはお父さんより背が高いです。
-S This/o | V is/v | C the/d oldest/a temple/n | ~M in/p the/d city/n = これは市内でいちばん古い寺です。
-S The/d train/n | V arrived/v | M at/p the/d station/n | M at/p seven/n+a = その電車は7時に駅に着きました。
-S I/o | V must/x clean/v | O the/d kitchen/n | M before/p dinner/n = 私は夕食の前に台所をそうじしなければなりません。
-S We/o | V had/v | O a/d math/n test/n | M today/r = 今日、数学のテストがありました。
-S She/o | M always/r | V drinks/v | O milk/n | M in/p the/d morning/n = 彼女はいつも朝に牛乳を飲みます。
-S The/d man/n | V looked/v | C sad/a = その男の人は悲しそうに見えました。
-S My/o+a sister/n | V became/v | C a/d doctor/n = 姉は医者になりました。
-S I/o | V found/v | O your/o+a key/n | M under/p the/d chair/n = 私はいすの下であなたのかぎを見つけました。
-S The/d students/n | V will/x go/v | M to/p Kyoto/n | M by/p bus/n = 生徒たちはバスで京都へ行きます。
-M On/p Saturday/n, | S my/o+a family/n | V went/v | M to/p the/d zoo/n = 土曜日に、私の家族は動物園へ行きました。
-S The/d soup/n | V is/v | C too/r hot/a | ~M for/p me/o = そのスープは私には熱すぎます。
-S He/o | V isn't/v | C a/d student/n = 彼は学生ではありません。
-S Paul/n | V wrote/v | O a/d long/a letter/n | M to/p his/o+a grandmother/n = ポールは祖母に長い手紙を書きました。
-S The/d shop/n | V opens/v | M at/p ten/n+a | M every/a day/n = その店は毎日10時に開きます。
-S I/o | V may/x be/v | C late/a = 私は遅れるかもしれません。
-S Kate/n | V studied/v | M hard/r | M for/p the/d test/n = ケイトはテストのために一生けんめい勉強しました。
-S The/d red/a car/n | V stopped/v | M in/p front/n of/p our/o+a house/n = その赤い車は私たちの家の前で止まりました。
-S You/o | V should/x wear/v | O a/d warm/a coat/n | M today/r = 今日はあたたかいコートを着たほうがいいです。
-S My/o+a brother/n | V isn't/v | C good/a | ~M at/p math/n = 兄は数学が得意ではありません。
-S She/o | V left/v | O her/o+a umbrella/n | M on/p the/d train/n = 彼女は電車にかさを置き忘れました。
-S I/o | V will/x call/v | O you/o | K when/c | S I/o | V get/v | M there/r = そこに着いたら、あなたに電話します。
+S My/o+a brother/n*ao | V plays/v* | O soccer/n | M after/p school/n = 兄は放課後にサッカーをします。
+S The/d small/a*nv dog/n | V runs/v | M in/p*ar the/d park/n*ao = その小さい犬は公園で走ります。
+S Emma/n | V bought/v | O a/d*oan new/a bag/n | M yesterday/r = エマは昨日、新しいかばんを買いました。
+S I/o | V am/v | C hungry/a*rnov = 私はおなかがすいています。
+S My/o+a mother/n | V is/v | C a/d*oanr nurse/n = 母は看護師です。
+S We/o | V visited/v* | O the/d old/a*nv museum/n | M last/a Sunday/n = 私たちはこの前の日曜日に、その古い博物館を訪れました。
+S He/o | V can/x* swim/v | M very/r*cno fast/r = 彼はとても速く泳げます。
+S The/d blue/a cup/n*oa | V is/v | C mine/o = その青いカップは私のものです。
+S She/o | V will/x*v visit/v | O her/o+a*dn aunt/n*ao | M tomorrow/r = 彼女は明日、おばを訪ねるつもりです。
+S I/o | V don't/x*rv eat/v | O breakfast/n | M on/p*acrdv Sundays/n = 私は日曜日には朝食を食べません。
+S Tom/n and/c* I/o | V are/v | C good/a friends/n = トムと私は仲のよい友だちです。
+S My/o+a father/n | V cooked/v | O dinner/n | M for/p*cvr us/o = 父は私たちに夕食を作ってくれました。
+S The/d library/n | V is/v* | M near/p*var the/d station/n*ao = 図書館は駅の近くにあります。
+S I/o | M usually/r*xv | V walk/v | M to/p*cdoa school/n*or = 私はたいてい歩いて学校へ行きます。
+S Those/a flowers/n | V are/v | C very/r*avo beautiful/a*rv = あれらの花はとても美しいです。
+S My/o+a sister/n | V is/v+x reading/v*pra | O a/d book/n | M in/p her/o+a*dn room/n = 姉は自分の部屋で本を読んでいます。
+S Ken/n | V drank/v* | O a/d cup/n of/p*c tea/n = ケンはお茶を1杯飲みました。
+S They/o | V sang/v | O a/d famous/a*nv song/n | M at/p*crv the/d party/n*ao = 彼らはパーティーで有名な歌を歌いました。
+S The/d movie/n | V was/v | C long/a and/c*ra boring/a = その映画は長くてたいくつでした。
+S My/o+a grandfather/n | V has/v* | O three/a cats/n = 祖父はネコを3びき飼っています。
+S I/o | V was/v | C tired/a, | K but/c*r | S I/o | V finished/v | O my/o+a homework/n*ao = 私はつかれていましたが、宿題を終えました。
+S It/o*nr | V was/v | C cold/a, | K so/c*r | S we/o | V stayed/v | M at/p home/n = 寒かったので、私たちは家にいました。
+S Lisa/n | V likes/v* | O music/n, | K and/c | S her/o+a*dn brother/n | V likes/v | O sports/n = リサは音楽が好きで、彼女の弟はスポーツが好きです。
+K When/c*r | S I/o | V came/v | M home/r, | S my/o+a father/n | V was/v+x cooking/v*rano = 私が帰ってきたとき、父は料理をしていました。
+S I/o | V was/v | M in/p the/d bath/n | K when/c*orn | S you/o | V called/v | O me/o*nrv = あなたが電話をくれたとき、私はおふろに入っていました。
+S Mike/n | V didn't/x*v come/v | M to/p school/n | K because/c*orn | S he/o | V was/v | C sick/a = マイクは具合が悪かったので、学校に来ませんでした。
+S This/o | V is/v | C my/o+a*dnr favorite/a picture/n*oa = これは私のお気に入りの絵です。
+S The/d boys/n | V are/v+x playing/v*pra | O baseball/n | M now/r = その男の子たちは今、野球をしています。
+S My/o+a uncle/n | V lives/v | M in/p*ra a/d big/a*nv city/n*oa = おじは大きな都市に住んでいます。
+S Our/o+a teacher/n | V told/v* | O us/o | O an/d*oan interesting/a story/n = 先生は私たちにおもしろい話をしてくれました。
+S Anna/n | V gave/v* | O me/o*nrp | O a/d present/n*oa = アナは私にプレゼントをくれました。
+S My/o+a grandmother/n | V sent/v | O some/a apples/n | M to/p*cvr us/o = 祖母は私たちにリンゴを送ってくれました。
+S The/d baby/n | V slept/v* | M well/r | M last/a night/n = その赤ちゃんは昨夜よくねむりました。
+S He/o | V opened/v | O the/d window/n*ao | M slowly/r*nao = 彼はゆっくり窓を開けました。
+S The/d girl/n with/p*cv long/a hair/n | V is/v | C my/o+a cousin/n = 長い髪のその女の子は、私のいとこです。
+S The/d book/n on/p*cvr the/d desk/n*ao | V is/v | C very/r old/a*rv = 机の上のその本は、とても古いです。
+S Many/a people/n*aor | V came/v | M to/p*cr the/d concert/n = たくさんの人がコンサートに来ました。
+S My/o+a bike/n | V is/v | C newer/a | ~M than/c+p*r yours/o = 私の自転車はあなたのより新しいです。
+S Ken/n | V is/v | C taller/a*rvo | ~M than/c+p his/o+a father/n = ケンはお父さんより背が高いです。
+S This/o | V is/v | C the/d*oan oldest/a temple/n | ~M in/p the/d city/n = これは市内でいちばん古い寺です。
+S The/d train/n | V arrived/v | M at/p*rc the/d station/n*ao | M at/p seven/n+a = その電車は7時に駅に着きました。
+S I/o | V must/x*rv clean/v | O the/d kitchen/n | M before/p*crv dinner/n = 私は夕食の前に台所をそうじしなければなりません。
+S We/o | V had/v* | O a/d math/n test/n | M today/r = 今日、数学のテストがありました。
+S She/o | M always/r*oc | V drinks/v | O milk/n | M in/p*cra the/d morning/n = 彼女はいつも朝に牛乳を飲みます。
+S The/d man/n | V looked/v | C sad/a*rvn = その男の人は悲しそうに見えました。
+S My/o+a sister/n | V became/v* | C a/d doctor/n = 姉は医者になりました。
+S I/o | V found/v | O your/o+a*dn key/n | M under/p*crv the/d chair/n*ao = 私はいすの下であなたのかぎを見つけました。
+S The/d students/n | V will/x*rv go/v | M to/p Kyoto/n | M by/p*ca bus/n = 生徒たちはバスで京都へ行きます。
+M On/p Saturday/n, | S my/o+a family/n | V went/v* | M to/p the/d zoo/n = 土曜日に、私の家族は動物園へ行きました。
+S The/d soup/n*ao | V is/v | C too/r*avo hot/a | ~M for/p me/o = そのスープは私には熱すぎます。
+S He/o | V isn't/v | C a/d*oanr student/n = 彼は学生ではありません。
+S Paul/n | V wrote/v* | O a/d long/a letter/n | M to/p*cvr his/o+a grandmother/n = ポールは祖母に長い手紙を書きました。
+S The/d shop/n*ao | V opens/v* | M at/p ten/n+a | M every/a day/n = その店は毎日10時に開きます。
+S I/o | V may/x* be/v | C late/a = 私は遅れるかもしれません。
+S Kate/n | V studied/v | M hard/r | M for/p*crv the/d test/n = ケイトはテストのために一生けんめい勉強しました。
+S The/d red/a*nv car/n*oa | V stopped/v* | M in/p front/n of/p our/o+a house/n = その赤い車は私たちの家の前で止まりました。
+S You/o | V should/x*rv wear/v | O a/d warm/a*nv coat/n | M today/r = 今日はあたたかいコートを着たほうがいいです。
+S My/o+a brother/n | V isn't/v | C good/a | ~M at/p*cra math/n*ovra = 兄は数学が得意ではありません。
+S She/o | V left/v* | O her/o+a umbrella/n | M on/p*cr the/d train/n = 彼女は電車にかさを置き忘れました。
+S I/o | V will/x call/v* | O you/o | K when/c*orn | S I/o | V get/v | M there/r = そこに着いたら、あなたに電話します。
 `,
 3: `
-S I/o | V want/v | O to/t play/v tennis/n | M with/p you/o = 私はあなたとテニスがしたいです。 ^ S1 V3 O1 M2
-S My/o+a sister/n | V wants/v | O to/t be/v a/d singer/n = 妹は歌手になりたがっています。 ^ S2 V3 C2
-S He/o | V went/v | M to/p the/d store/n | M to/t buy/v some/a milk/n = 彼は牛乳を買うために店へ行きました。
-S Lucy/n | V came/v | M to/p Japan/n | M to/t study/v Japanese/a history/n = ルーシーは日本の歴史を勉強するために日本に来ました。
-S We/o | V need/v | O something/o to/t drink/v = 私たちは何か飲むものが必要です。
-S He/o | V has/v | O a/d lot/n of/p homework/n to/t do/v = 彼にはするべき宿題がたくさんあります。
-S Some/a students/n | V decided/v | O to/t help/v the/d old/a man/n = 何人かの生徒が、そのお年寄りを手伝うことに決めました。
-S The/d temple/n | V was/v+x built/v | M in/p 1603/n = その寺は1603年に建てられました。
-S English/n | V is/v+x spoken/v | M in/p many/a countries/n = 英語は多くの国で話されています。
-S The/d window/n | V was/v+x broken/v | M by/p the/d boys/n = その窓は男の子たちに割られました。
-S This/a song/n | V is/v+x loved/v | M by/p young/a people/n = この歌は若い人たちに愛されています。
-S The/d room/n | V is/v+x cleaned/v | M every/a morning/n = その部屋は毎朝そうじされます。
-S My/o+a family/n | V has/x lived/v | M in/p this/a town/n | M for/p ten/a years/n = 私の家族はこの町に10年間住んでいます。
-S I/o | V have/x known/v | O him/o | M since/p last/a year/n = 私は彼を去年から知っています。
-S She/o | V has/x lost/v | O her/o+a favorite/a watch/n = 彼女はお気に入りの腕時計をなくしてしまいました。
-S The/d bus/n | V has/x left/v | O the/d station/n = そのバスは駅を出てしまいました。
-S The/d book/n that/o+c I/o read/v last/a night/n | V was/v | C interesting/a = 私が昨夜読んだ本はおもしろかったです。
-S The/d boy/n who/o is/v+x singing/v on/p the/d stage/n | V is/v | C my/o+a classmate/n = ステージで歌っている男の子は、私のクラスメートです。
-S I/o | V have/v | O a/d friend/n who/o lives/v in/p Canada/n = 私にはカナダに住んでいる友だちがいます。
-S This/o | V is/v | C the/d camera/n that/o+c my/o+a uncle/n gave/v me/o = これはおじが私にくれたカメラです。
-S The/d cake/n which/o she/o made/v | V was/v | C delicious/a = 彼女が作ったケーキはとてもおいしかったです。
-S The/d news/n | V made/v | O everyone/o | C happy/a = その知らせはみんなをよろこばせました。
-S His/o+a friends/n | V call/v | O him/o | C Ben/n = 友だちは彼をベンとよびます。
-S We/o | V named/v | O the/d white/a cat/n | C Snow/n = 私たちはその白いネコをスノーと名づけました。
-S The/d hot/a tea/n | V kept/v | O us/o | C warm/a = その熱いお茶のおかげで、私たちはあたたかいままでした。
-S My/o+a grandfather/n | V showed/v | O me/o | O some/a old/a photos/n = 祖父は私に古い写真を何枚か見せてくれました。
-S Mary/n | V bought/v | O her/o+a son/n | O a/d warm/a jacket/n = メアリーは息子にあたたかい上着を買いました。
-K If/c | S it/o | V rains/v | M tomorrow/r, | S we/o | V will/x stay/v | M at/p home/n = もし明日雨が降ったら、私たちは家にいます。
-S You/o | V can/x use/v | O my/o+a dictionary/n | K if/c | S you/o | V need/v | O it/o = 必要なら、私の辞書を使っていいですよ。
-K Because/c | S the/d train/n | V was/v | C late/a, | S I/o | V missed/v | O the/d meeting/n = 電車が遅れたので、私は会議に出られませんでした。
-K Before/c | S he/o | V went/v | M to/p bed/n, | S he/o | V wrote/v | O a/d short/a e-mail/n = 彼はねる前に、短いメールを書きました。
-K After/c | S we/o | V ate/v | O lunch/n, | S we/o | V walked/v | M around/p the/d lake/n = 昼食を食べたあと、私たちは湖のまわりを歩きました。
-S My/o+a father/n | V was/v+x watching/v | O the/d news/n | K while/c | S I/o | V was/v+x taking/v | O a/d shower/n = 私がシャワーをあびている間、父はニュースを見ていました。
-S He/o | V didn't/x hear/v | O the/d phone/n | K because/c | S the/d music/n | V was/v | C too/r loud/a = 音楽の音が大きすぎて、彼は電話の音が聞こえませんでした。
-S This/a question/n | V is/v | C more/r difficult/a | ~M than/c+p that/a one/o+n = この問題はあの問題よりむずかしいです。
-S Soccer/n | V is/v | C the/d most/r popular/a sport/n | ~M in/p my/o+a country/n = サッカーは私の国でいちばん人気のあるスポーツです。
-S Jack/n | V speaks/v | O Japanese/n | M better/r | ~M than/c+p his/o+a brother/n = ジャックは弟よりじょうずに日本語を話します。
-S My/o+a brother/n | V runs/v | M the/d fastest/r | ~M in/p his/o+a class/n = 弟はクラスでいちばん速く走ります。
-S The/d town/n | V is/v | C famous/a | ~M for/p its/o+a beautiful/a beaches/n = その町は美しい海岸で有名です。
-S I/o | V am/v | C interested/a | ~M in/p foreign/a cultures/n = 私は外国の文化に興味があります。
-S The/d woman/n in/p the/d red/a dress/n | V is/v | C a/d famous/a writer/n = 赤いドレスの女の人は有名な作家です。
-S The/d first/a train/n | V leaves/v | O Tokyo/n | M at/p six/n+a | M in/p the/d morning/n = 始発の電車は朝6時に東京を出ます。
-M During/p the/d summer/n vacation/n, | S she/o | V worked/v | M at/p a/d small/a restaurant/n = 夏休みの間、彼女は小さなレストランで働きました。
-M Two/a years/n ago/r, | S my/o+a cousin/n | V moved/v | M to/p Australia/n = 2年前に、いとこはオーストラリアへひっこしました。
-S Every/a student/n | V has/v | O a/d computer/n | M at/p this/a school/n = この学校では、生徒がみんなコンピューターを持っています。
-S The/d children/n | V were/v | C very/r excited/a | ~M about/p the/d festival/n = 子どもたちはお祭りにとてもわくわくしていました。
-S Volunteers/n | V picked/v up/r | O the/d trash/n | M on/p the/d beach/n = ボランティアの人たちが海岸のごみを拾いました。 ^ S1 V2 O5
-S I/o | M usually/r | V get/v up/r | M at/p six/n+a = 私はたいてい6時に起きます。
-S The/d museum/n | V is/v | C free/a | ~M for/p children/n = その博物館は子どもは無料です。
-S My/o+a new/a neighbor/n | V speaks/v | O both/c English/n and/c French/n = 新しいとなりの人は英語とフランス語の両方を話します。
-S The/d heavy/a rain/n | V stopped/v | M suddenly/r = その激しい雨はとつぜんやみました。
-S A/d few/a people/n | V were/v+x waiting/v | M outside/p the/d theater/n = 何人かの人が劇場の外で待っていました。
-S He/o | V finished/v | O his/o+a report/n, | K but/c | S he/o | V forgot/v | O the/d title/n = 彼はレポートを書き終えましたが、題名を忘れました。
-S The/d restaurant/n near/p the/d river/n | V serves/v | O fresh/a fish/n = 川の近くのレストランは新鮮な魚を出します。
-S Your/o+a idea/n | V sounds/v | C great/a = あなたの考えはすばらしいと思います。
-S The/d leaves/n | V turn/v | C red/a | M in/p autumn/n = 葉は秋に赤くなります。
-S The/d scientist/n | V has/x written/v | O many/a books/n | ~M about/p space/n = その科学者は宇宙についての本をたくさん書いています。
-S The/d police/n officer/n | V told/v | O the/d tourists/n | O the/d way/n to/p the/d castle/n = 警察官は観光客に城への道を教えました。 ^ S3 V1 O2 O2 M3
-S The/d team/n | V practiced/v | M hard/r, | K so/c | S they/o | V won/v | O the/d final/a game/n = チームは一生けんめい練習したので、決勝戦に勝ちました。
-S My/o+a parents/n | V didn't/x know/v | O the/d answer/n | M either/r = 両親も答えを知りませんでした。
+S I/o | V want/v*xr | O to/t play/v tennis/n | M with/p*cvr you/o = 私はあなたとテニスがしたいです。 ^ S1 V3 O1 M2
+S My/o+a sister/n | V wants/v*xr | O to/t be/v a/d singer/n*o = 妹は歌手になりたがっています。 ^ S2 V3 C2
+S He/o | V went/v | M to/p the/d store/n | M to/t buy/v* some/a*odnr milk/n = 彼は牛乳を買うために店へ行きました。
+S Lucy/n | V came/v* | M to/p Japan/n | M to/t study/v Japanese/a history/n = ルーシーは日本の歴史を勉強するために日本に来ました。
+S We/o | V need/v | O something/o to/t drink/v*nor = 私たちは何か飲むものが必要です。
+S He/o | V has/v* | O a/d lot/n of/p homework/n*o to/t do/v = 彼にはするべき宿題がたくさんあります。
+S Some/a students/n | V decided/v*xr | O to/t help/v the/d old/a*nv man/n = 何人かの生徒が、そのお年寄りを手伝うことに決めました。
+S The/d temple/n*ao | V was/v+x built/v | M in/p*cr 1603/n = その寺は1603年に建てられました。
+S English/n | V is/v+x spoken/v*rano | M in/p many/a*odnv countries/n = 英語は多くの国で話されています。
+S The/d window/n | V was/v+x broken/v | M by/p*cr the/d boys/n = その窓は男の子たちに割られました。
+S This/a song/n | V is/v+x loved/v | M by/p young/a*odnv people/n = この歌は若い人たちに愛されています。
+S The/d room/n | V is/v+x cleaned/v*rano | M every/a morning/n = その部屋は毎朝そうじされます。
+S My/o+a family/n | V has/x*r lived/v | M in/p this/a town/n | M for/p*cr ten/a years/n = 私の家族はこの町に10年間住んでいます。
+S I/o | V have/x known/v*r | O him/o | M since/p*cr last/a year/n*oa = 私は彼を去年から知っています。
+S She/o | V has/x lost/v*rp | O her/o+a favorite/a*nv watch/n = 彼女はお気に入りの腕時計をなくしてしまいました。
+S The/d bus/n | V has/x left/v*r | O the/d station/n = そのバスは駅を出てしまいました。
+S The/d book/n that/o+c*r I/o read/v last/a night/n | V was/v | C interesting/a = 私が昨夜読んだ本はおもしろかったです。
+S The/d boy/n who/o*cr is/v+x singing/v on/p the/d stage/n | V is/v | C my/o+a classmate/n = ステージで歌っている男の子は、私のクラスメートです。
+S I/o | V have/v | O a/d friend/n who/o*cr lives/v in/p Canada/n = 私にはカナダに住んでいる友だちがいます。
+S This/o | V is/v | C the/d camera/n that/o+c*r my/o+a uncle/n gave/v me/o = これはおじが私にくれたカメラです。
+S The/d cake/n which/o she/o made/v*rx | V was/v | C delicious/a = 彼女が作ったケーキはとてもおいしかったです。
+S The/d news/n | V made/v* | O everyone/o | C happy/a = その知らせはみんなをよろこばせました。
+S His/o+a friends/n | V call/v | O him/o*nrapv | C Ben/n = 友だちは彼をベンとよびます。
+S We/o | V named/v* | O the/d white/a*nv cat/n | C Snow/n = 私たちはその白いネコをスノーと名づけました。
+S The/d hot/a tea/n | V kept/v | O us/o | C warm/a*rvno = その熱いお茶のおかげで、私たちはあたたかいままでした。
+S My/o+a grandfather/n | V showed/v | O me/o | O some/a old/a*nv photos/n = 祖父は私に古い写真を何枚か見せてくれました。
+S Mary/n | V bought/v* | O her/o+a son/n | O a/d*oan warm/a jacket/n = メアリーは息子にあたたかい上着を買いました。
+K If/c*r | S it/o | V rains/v | M tomorrow/r, | S we/o | V will/x*rv stay/v | M at/p home/n = もし明日雨が降ったら、私たちは家にいます。
+S You/o | V can/x*rv use/v | O my/o+a dictionary/n*ao | K if/c*orn | S you/o | V need/v | O it/o = 必要なら、私の辞書を使っていいですよ。
+K Because/c*r | S the/d train/n | V was/v | C late/a, | S I/o | V missed/v | O the/d meeting/n = 電車が遅れたので、私は会議に出られませんでした。
+K Before/c*r | S he/o | V went/v | M to/p bed/n, | S he/o | V wrote/v | O a/d short/a*nv e-mail/n = 彼はねる前に、短いメールを書きました。
+K After/c*r | S we/o | V ate/v | O lunch/n, | S we/o | V walked/v | M around/p*crv the/d lake/n = 昼食を食べたあと、私たちは湖のまわりを歩きました。
+S My/o+a father/n | V was/v+x watching/v | O the/d news/n | K while/c*orn | S I/o | V was/v+x taking/v | O a/d shower/n = 私がシャワーをあびている間、父はニュースを見ていました。
+S He/o | V didn't/x hear/v | O the/d phone/n | K because/c*orn | S the/d music/n | V was/v | C too/r*avo loud/a = 音楽の音が大きすぎて、彼は電話の音が聞こえませんでした。
+S This/a question/n | V is/v | C more/r*avo difficult/a | ~M than/c+p that/a one/o+n = この問題はあの問題よりむずかしいです。
+S Soccer/n | V is/v | C the/d*oan most/r popular/a sport/n | ~M in/p my/o+a country/n = サッカーは私の国でいちばん人気のあるスポーツです。
+S Jack/n | V speaks/v | O Japanese/n | M better/r | ~M than/c+p*ra his/o+a brother/n = ジャックは弟よりじょうずに日本語を話します。
+S My/o+a brother/n | V runs/v* | M the/d fastest/r | ~M in/p his/o+a class/n = 弟はクラスでいちばん速く走ります。
+S The/d town/n | V is/v | C famous/a | ~M for/p*cr its/o+a beautiful/a beaches/n = その町は美しい海岸で有名です。
+S I/o | V am/v | C interested/a | ~M in/p*cra foreign/a*odnv cultures/n = 私は外国の文化に興味があります。
+S The/d woman/n in/p*crv the/d red/a dress/n | V is/v | C a/d famous/a writer/n = 赤いドレスの女の人は有名な作家です。
+S The/d first/a*nv train/n | V leaves/v* | O Tokyo/n | M at/p six/n+a | M in/p the/d morning/n = 始発の電車は朝6時に東京を出ます。
+M During/p*cra the/d summer/n vacation/n, | S she/o | V worked/v | M at/p a/d small/a restaurant/n*oa = 夏休みの間、彼女は小さなレストランで働きました。
+M Two/a years/n ago/r*anovp, | S my/o+a cousin/n | V moved/v* | M to/p Australia/n = 2年前に、いとこはオーストラリアへひっこしました。
+S Every/a student/n | V has/v* | O a/d computer/n | M at/p this/a school/n = この学校では、生徒がみんなコンピューターを持っています。
+S The/d children/n | V were/v | C very/r*avo excited/a | ~M about/p the/d festival/n*ao = 子どもたちはお祭りにとてもわくわくしていました。
+S Volunteers/n | V picked/v* up/r | O the/d trash/n | M on/p the/d beach/n = ボランティアの人たちが海岸のごみを拾いました。 ^ S1 V2 O5
+S I/o | M usually/r | V get/v* up/r | M at/p six/n+a = 私はたいてい6時に起きます。
+S The/d museum/n | V is/v | C free/a | ~M for/p*cra children/n = その博物館は子どもは無料です。
+S My/o+a new/a neighbor/n | V speaks/v | O both/c English/n and/c* French/n = 新しいとなりの人は英語とフランス語の両方を話します。
+S The/d heavy/a*nv rain/n*oa | V stopped/v | M suddenly/r*anov = その激しい雨はとつぜんやみました。
+S A/d few/a people/n | V were/v+x waiting/v*rano | M outside/p the/d theater/n = 何人かの人が劇場の外で待っていました。
+S He/o | V finished/v | O his/o+a report/n*ao, | K but/c*r | S he/o | V forgot/v | O the/d title/n = 彼はレポートを書き終えましたが、題名を忘れました。
+S The/d restaurant/n near/p*crv the/d river/n | V serves/v | O fresh/a fish/n = 川の近くのレストランは新鮮な魚を出します。
+S Your/o+a idea/n*oa | V sounds/v | C great/a = あなたの考えはすばらしいと思います。
+S The/d leaves/n | V turn/v* | C red/a | M in/p*cra autumn/n = 葉は秋に赤くなります。
+S The/d scientist/n | V has/x written/v | O many/a books/n | ~M about/p*crva space/n = その科学者は宇宙についての本をたくさん書いています。
+S The/d police/n officer/n | V told/v* | O the/d tourists/n | O the/d way/n to/p the/d castle/n = 警察官は観光客に城への道を教えました。 ^ S3 V1 O2 O2 M3
+S The/d team/n | V practiced/v | M hard/r, | K so/c*r | S they/o | V won/v | O the/d final/a game/n = チームは一生けんめい練習したので、決勝戦に勝ちました。
+S My/o+a parents/n | V didn't/x*rv know/v | O the/d answer/n*ao | M either/r*nao = 両親も答えを知りませんでした。
 `};
 </script>
 
@@ -336,8 +346,8 @@ function parse(line, level) {
     const head = parts.shift();
     const from = words.length;
     for (const p of parts) {
-      const m = p.match(/^(.+)\/([a-z+]+)(,?)$/);
-      words.push({ w: m[1], tags: m[2].split('+'), after: m[3] });
+      const m = p.match(/^(.+)\/([a-z+]+)(\*[a-z]*)?(,?)$/);
+      words.push({ w: m[1], tags: m[2].split('+'), after: m[4], also: m[3] == null ? null : [...m[3].slice(1)] });
     }
     chunks.push({ role: head.slice(-1), glue: head[0] === '~', from, to: words.length - 1 });
   }
@@ -371,6 +381,49 @@ const WORD_WHY = {
   "isn't": 'is と not が合体した形。中心は is なので動詞。',
   up: 'get up / pick up のように、動詞とセットで1つの意味を作る副詞。', ago: '「〜前に」と「いつ」を作る副詞。'
 };
+const chunkOf = (q, i) => q.chunks.find(c => i >= c.from && i <= c.to);
+// "her room", "the summer vacation": from the next word through the noun it leads to
+function phraseAfter(q, i) {
+  const seq = q.words.slice(i + 1, chunkOf(q, i).to + 1);
+  let j = seq.findIndex(x => x.tags[0] === 'n' || x.tags.join('+') === 'o');
+  while (seq[j + 1] && seq[j].tags[0] === 'n' && seq[j + 1].tags[0] === 'n') j++;
+  return seq.slice(0, j + 1).map(x => x.w);
+}
+/* What the sentence is missing at word i. Never names the part of speech. */
+function slotHint(q, i) {
+  const W = q.words, { w, tags } = W[i], t = tags.join('+'), ch = chunkOf(q, i), prev = W[i - 1], next = W[i + 1];
+  if (t === 'x' || t === 'v+x') { const v = W.slice(i + 1).find(x => x.tags[0] === 'v').w; return `うしろに、もう ${v} がいる。その ${v} を助ける語が入る。`; }
+  if (t === 'v') {
+    if (prev.tags[0] === 't') return 'to のうしろ。「何をするのか」を言う語が入る。';
+    if (prev.tags.includes('x')) return `前の ${prev.w} だけでは、「何をするのか・されるのか」がまだわからない。それを言う語が入る。`;
+    const s = q.chunks.filter(c => c.role === 'S' && c.to < i).pop();
+    return `「${s ? text(q, s) : prev.w}」が「どうする・どうである」を言う語が、まだない。`;
+  }
+  if (t === 'n') return `前の ${prev.w} だけでは終われない。人・もの・ことを言う語が入る。`;
+  if (t === 'o+a') return `「だれの」${phraseAfter(q, i).pop()} なのかを言う語が入る。`;
+  if (/^(who|which|that)$/.test(w)) return `どんな ${prev.w} なのかを、ここから説明し始める。${prev.w} をもう一度うける語が入る。`;
+  if (t === 'o') return '人やものを、名前を言わずに指す語が入る。';
+  if (t === 'a') {
+    const p = phraseAfter(q, i).pop();
+    if (p && ch.role !== 'C' || p && W[ch.to].tags[0] === 'n') return `どんな ${p} なのかを言う語が入る。`;
+    const s = q.chunks.filter(c => c.to < ch.from && c.role === (q.chunks[q.chunks.indexOf(ch) - 1].role === 'O' ? 'O' : 'S')).pop();
+    return `「${text(q, s)}」が、どんなようすなのかを言う語が入る。`;
+  }
+  if (w === 'ago') return '「Two years」といっしょになって、「いつ」を言う語が入る。';
+  if (t === 'r') return next && ['a', 'r'].includes(next.tags[0]) && !W[i].after && ch.to > i ? `うしろの ${next.w} が「どのくらい」なのかを言う語が入る。`
+    : 'この穴がなくても、文の骨組みはできている。「いつ・どんなふうに・どのくらい」などをたす語が入る。';
+  if (t === 'd') return `うしろに ${phraseAfter(q, i).pop()} がいる。その前につける、短い決まった語が入る。`;
+  if (t === 'p') return `うしろの「${phraseAfter(q, i).join(' ')}」とくっついて、「いつ・どこ・だれと」などを作る語が入る。`;
+  if (t === 'c+p') return `「${phraseAfter(q, i).join(' ')}」は、くらべる相手。その前に置く語が入る。`;
+  if (ch.role === 'K') return '「だれが＋どうする」が2つある。その2つをつなぐ語が入る。';
+  return `左右に、${prev.w} と ${next.w} がならんでいる。その2つをつなぐ語が入る。`;
+}
+/* Four choices: the answer and three that cannot fit the blank. */
+function fillChoices(q, i, rnd = Math.random) {
+  const w = q.words[i], bad = POS_ORDER.filter(k => !w.tags.includes(k) && !w.also.includes(k));
+  while (bad.length > 3) bad.splice(Math.floor(rnd() * bad.length), 1);
+  return POS_ORDER.filter(k => k === w.tags[0] || bad.includes(k));
+}
 function wordWhy(q, i) {
   const { w, tags } = q.words[i], t = tags[0], lw = w.toLowerCase();
   const ch = q.chunks.find(c => i >= c.from && i <= c.to);
@@ -391,12 +444,7 @@ function wordWhy(q, i) {
   }
   if (t === 'o' && tags.includes('a')) return `「だれの」を表して、うしろの名詞 ${nextOf(['n'])} につく。（形容詞と答えても正解）`;
   if (t === 'o' && ['who','which','that'].includes(lw)) return `前の名詞 ${q.words[i-1].w} をもう一度うけて、説明を始める語（関係代名詞）。`;
-  if (t === 'p') {
-    // through the noun it governs: "her room", "the summer vacation"
-    let j = seq.findIndex(x => x.tags[0] === 'n' || x.tags.join('+') === 'o');
-    while (seq[j + 1] && seq[j].tags[0] === 'n' && seq[j + 1].tags[0] === 'n') j++;
-    return `うしろの ${seq.slice(0, j + 1).map(x => x.w).join(' ')} とセットになる。`;
-  }
+  if (t === 'p') return `うしろの ${phraseAfter(q, i).join(' ')} とセットになる。`;
   if (t === 'x') return `うしろの動詞 ${nextOf(['v'])} を助けている。`;
   if (t === 'v' && tags.includes('x')) return `うしろの ${nextOf(['v'])} とセットの be動詞。（助動詞と答えても正解）`;
   if (t === 'r' && right && ['a','r'].includes(right.tags[0])) return `うしろの ${right.w} の程度を言っている。`;
@@ -454,9 +502,11 @@ const cfg = Object.assign({ level: '4', mode: 'both' }, store.get());
 const NOTE = {
   pos: '1語ずつ、品詞をえらびます。',
   both: '1語ずつ品詞をえらんだあと、同じ文をかたまりに分けます。',
-  chunk: '品詞は最初から出ています。文をかたまりに分けます。'
+  chunk: '品詞は最初から出ています。文をかたまりに分けます。',
+  fill: '文の穴に入る語の品詞を、4つからえらびます。'
 };
 let deck = [], q, step, solved = 0;
+let blank, choices, missed, firstOk = 0;
 let ans, marks, sel, judged, done, chunks, range, showJa, result;
 
 /* ---- practice log ----
@@ -475,7 +525,7 @@ function record(end) {
   if (!ENDPOINT || !cfg.name || !first) return;
   const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12).padEnd(8, '0');
   queue.set([...queue.get(), {
-    id, at: Date.now(), name: cfg.name, level: q.level, step: step === 'pos' ? '品詞' : 'かたまり',
+    id, at: Date.now(), name: cfg.name, level: q.level, step: { pos: '品詞', chunk: 'かたまり', fill: '穴うめ' }[step],
     sentence: q.words.map(w => w.w + w.after).join(' '), items: first, tries, end,
     sec: Math.round((Date.now() - startedAt) / 1000)
   }]);
@@ -539,10 +589,14 @@ drawHome();
 function newSentence() {
   if (!deck.length) {
     deck = ALL.filter(x => cfg.level === 'all' || x.level === +cfg.level);
+    if (cfg.mode === 'fill') deck = deck.flatMap(s => s.words.flatMap((w, i) => w.also ? [{ s, i }] : []));
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     if (deck.length > 1 && deck[deck.length - 1] === q) deck.reverse();
   }
   q = deck.pop(); showJa = false;
+  if (cfg.mode === 'fill') {
+    blank = q.i; q = q.s; choices = fillChoices(q, blank); missed = []; startStep('fill'); return;
+  }
   startStep(cfg.mode === 'chunk' ? 'chunk' : 'pos');
 }
 function startStep(s) {
@@ -552,6 +606,42 @@ function startStep(s) {
   sel = ans.indexOf(null);
   first = null; tries = 0; startedAt = Date.now();
   draw(); scrollTo(0, 0);
+}
+
+/* ---- fill in the blank ---- */
+function pickFill(k) {
+  if (done || missed.includes(k)) return; // double tap
+  const w = q.words[blank], ok = w.tags.includes(k);
+  noteTry([{ t: w.w, a: POS[w.tags[0]].name, p: POS[k].name, ok: ok ? 1 : 0 }]);
+  if (ok) finishFill(true); else { missed.push(k); draw(); }
+}
+function finishFill(good) {
+  done = good ? 'good' : 'shown'; showJa = true; solved++;
+  if (good && !missed.length) firstOk++;
+  record(good ? '全問正解' : '答えを見た'); draw(); scrollTo(0, 0);
+}
+function drawFill() {
+  const w = q.words[blank], k = w.tags[0], F = $('feedback');
+  // the app bar has no room for the score at 375px
+  $('stepTitle').textContent = done ? '' : '穴に入る品詞は、どれでしょう？';
+  $('guide').textContent = solved ? `ここまで ${solved}問、1回で正解 ${firstOk}問` : '';
+  const line = el('p', 'gapline'); line.lang = 'en';
+  q.words.forEach((x, i) => {
+    if (i !== blank) return line.append(x.w + x.after + ' ');
+    const g = el('span', 'gap' + (done ? ' filled' : ''), done ? x.w : '？');
+    if (done) { g.style.setProperty('--c', POS[k].c); const s = el('small', '', POS[k].name); s.lang = 'ja'; g.append(s); } else g.setAttribute('aria-label', '穴');
+    line.append(g, x.after + ' ');
+  });
+  $('sentence').replaceChildren(line);
+  const ul = el('ul', 'notes'); F.replaceChildren();
+  if (done) {
+    F.append(el('p', 'result ' + (done === 'good' ? 'good' : ''), done === 'good' ? '正解！' : '答え'));
+    ul.append(note('穴の見方', null, false, slotHint(q, blank)), note(w.w, POS[k], false, wordWhy(q, blank)));
+  } else if (missed.length) {
+    F.append(el('p', 'result bad', `${POS[missed[missed.length - 1]].name}ではないよ。もう一度考えてみよう`));
+    ul.append(note('ヒント', null, false, slotHint(q, blank)));
+  }
+  if (ul.children.length) F.append(ul);
 }
 
 /* ---- step 1: parts of speech ---- */
@@ -630,14 +720,15 @@ function note(head, pill, isRole, body) {
   li.append(el('span', 'why', body)); return li;
 }
 function draw() {
-  $('count').textContent = (ENDPOINT && cfg.name ? cfg.name + '　' : '') + `${solved + (done && (step === 'chunk' || cfg.mode === 'pos') ? 0 : 1)}文目`;
+  $('count').textContent = (ENDPOINT && cfg.name ? cfg.name + '　' : '') + `${solved + (done && (step !== 'pos' || cfg.mode === 'pos') ? 0 : 1)}文目`;
   const pos = step === 'pos';
   $('stepTitle').textContent = pos ? '1語ずつ、品詞をえらぼう' : 'かたまりに分けて、役目をえらぼう';
   const left = pos ? marks.filter(m => m === 'ng').length : chunks.filter(c => c.mark === 'ng').length;
   $('guide').textContent = done ? '' : left ? `×があと${left}つ。文の下にヒントがあるよ。` + (pos ? '' : '直すかたまりをおすと、ほどける。') : pos ? '赤いわくの語の品詞を、下のボタンでえらぶ。語をおすと、そこにもどれる。'
     : '最初の語と最後の語をおしてから、下の役目をおす。1語だけなら、その語をおすだけ。やり直すときは、かたまりをおす。';
   const S = $('sentence'); S.replaceChildren();
-  if (pos) q.words.forEach((w, i) => {
+  if (step === 'fill') drawFill();
+  else if (pos) q.words.forEach((w, i) => {
     const locked = done || ans[i] === 't' || marks[i] === 'ok';
     const b = wordBtn(i, ans[i], [i === sel ? 'sel' : '', marks[i] || ''].join(' '), locked ? null : () => { sel = i; draw(); });
     if (marks[i]) b.append(mark(marks[i]));
@@ -658,8 +749,8 @@ function draw() {
   if (showJa) J.append(el('p', 'ja', q.ja));
   else { const b = el('button', 'linkbtn', '日本語の意味を見る'); b.onclick = () => { showJa = true; draw(); }; J.append(b); }
 
-  const F = $('feedback'), ul = el('ul', 'notes'); F.replaceChildren();
-  if (done) {
+  const F = $('feedback'), ul = el('ul', 'notes'); if (step !== 'fill') F.replaceChildren();
+  if (step === 'fill') { /* drawn by drawFill */ } else if (done) {
     F.append(el('p', 'result ' + (done === 'good' ? 'good' : ''), done === 'good' ? 'ぜんぶ正解！' : '答え'));
     if (pos) q.words.forEach((w, i) => { if (w.tags[0] !== 't') ul.append(note(w.w, POS[w.tags[0]], false, wordWhy(q, i))); else ul.append(note('to', null, false, 'うしろの動詞とセットの to（不定詞）。前置詞の to とは別もの。')); });
     else chunks.forEach((c, k) => ul.append(note(text(q, c), ROLE[c.role], true, chunkWhy(q, chunks, k))));
@@ -671,11 +762,19 @@ function draw() {
   }
 
   const P = $('palette'), A = $('actions'); P.replaceChildren(); A.replaceChildren();
-  P.hidden = !!done; P.className = 'palette' + (pos ? '' : ' roles');
+  P.hidden = !!done; P.className = 'palette' + (step === 'fill' ? ' four' : pos ? '' : ' roles');
   const act = (label, fn, cls, off) => { const b = el('button', 'btn ' + (cls || ''), label); b.onclick = fn; b.disabled = !!off; A.append(b); };
   if (done) {
     if (pos && cfg.mode === 'both') act('つぎは、かたまり', () => startStep('chunk'));
     else act('つぎの文', newSentence);
+    return;
+  }
+  if (step === 'fill') {
+    choices.forEach(k => {
+      const b = el('button', '', POS[k].name); b.style.setProperty('--c', POS[k].c);
+      b.disabled = missed.includes(k); b.onclick = () => pickFill(k); P.append(b);
+    });
+    if (missed.length) act('答えを見る', () => finishFill(false), 'second');
     return;
   }
   (pos ? POS_ORDER : ROLE_ORDER).forEach(k => {
@@ -689,10 +788,10 @@ function draw() {
   act('判定する', pos ? judgePos : judgeCut, '', !ready);
 }
 
-$('start').onclick = () => { setName($('name').value); deck = []; solved = 0; $('home').hidden = true; $('play').hidden = false; newSentence(); };
+$('start').onclick = () => { setName($('name').value); deck = []; solved = 0; firstOk = 0; $('home').hidden = true; $('play').hidden = false; newSentence(); };
 $('quit').onclick = () => { if (!done) record('とちゅうでやめた'); drawPending(); $('play').hidden = true; $('home').hidden = false; scrollTo(0, 0); };
 $('help').onclick = () => {
-  const pos = step === 'pos';
+  const pos = step !== 'chunk';
   $('sheetTitle').textContent = pos ? '品詞の見分け方' : 'かたまりの見分け方';
   refList($('sheetRef'), pos ? POS : ROLE, pos ? POS_ORDER : ROLE_ORDER, !pos);
   $('sheet').showModal(); $('sheet').scrollTop = 0;
